@@ -1,0 +1,21 @@
+experiment,scene,method,n_lights,mean_deg,median_deg,runtime_s
+synthetic,"{Y,Y,N}",consensus,50,0.572,0.452,2.6
+synthetic,"{Y,Y,N}",standard PS,50,0.0,0.0,0.0
+synthetic,"{Y,N,N}",consensus,50,0.541,0.429,2.3
+synthetic,"{Y,N,N}",standard PS,50,7.514,7.744,0.0
+synthetic,"{N,Y,N}",consensus,50,0.547,0.429,2.6
+synthetic,"{N,Y,N}",standard PS,50,4.716,4.956,0.0
+synthetic,"{N,N,N}",consensus,50,0.516,0.411,2.5
+synthetic,"{N,N,N}",standard PS,50,11.682,12.147,0.0
+synthetic,"{Y,Y,Y}",consensus,50,0.56,0.439,2.5
+synthetic,"{Y,Y,Y}",standard PS,50,4.611,4.999,0.0
+synthetic,"{Y,N,Y}",consensus,50,0.532,0.428,2.7
+synthetic,"{Y,N,Y}",standard PS,50,11.037,11.718,0.0
+synthetic,"{N,Y,Y}",consensus,50,0.549,0.433,2.6
+synthetic,"{N,Y,Y}",standard PS,50,9.676,10.495,0.0
+synthetic,"{N,N,Y}",consensus,50,0.508,0.403,2.5
+synthetic,"{N,N,Y}",standard PS,50,15.34,16.565,0.0
+ablation,"synthetic {N,N,Y}",all three,50,0.508,0.403,
+ablation,"synthetic {N,N,Y}",only monotonicity,50,0.865,0.656,
+ablation,"synthetic {N,N,Y}",only visibility,50,11.423,10.783,
+ablation,"synthetic {N,N,Y}",only isotropy,50,1.666,0.373,

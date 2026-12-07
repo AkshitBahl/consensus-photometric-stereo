@@ -1,0 +1,206 @@
+"""Run all experiments of the reproduction.
+
+  python3 code/main.py                    # everything (synthetic + DiLiGenT + ablation)
+  python3 code/main.py --exp synthetic    # only the simulation table (paper Fig. 6)
+  python3 code/main.py --quick            # small/fast version for a smoke test
+
+Outputs go to results/ (metrics.csv and figures/).
+"""
+import argparse
+import csv
+import os
+import sys
+import time
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import matplotlib  # noqa: E402
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+from consensus_ps import consensus_ps, valid_observations  # noqa: E402
+from standard_ps import standard_ps  # noqa: E402
+import synthetic as syn  # noqa: E402
+import utils  # noqa: E402
+
+DILIGENT_OBJECTS = ["ballPNG", "bearPNG", "buddhaPNG", "catPNG", "cowPNG",
+                    "gobletPNG", "harvestPNG", "pot1PNG", "pot2PNG", "readingPNG"]
+
+ABLATIONS = {  # paper Fig. 11
+    "all three": dict(),
+    "only monotonicity": dict(lam2=0.0, lam3=0.0),
+    "only visibility": dict(lam1=0.0, lam3=0.0),
+    "only isotropy": dict(lam1=0.0, lam2=0.0),
+}
+
+
+def stats(err):
+    return float(np.mean(err)), float(np.median(err))
+
+
+def save_maps(path, title, mask, n_gt, results):
+    """results: list of (name, normals, err)."""
+    cols = 1 + len(results)
+    fig, ax = plt.subplots(2, cols, figsize=(3 * cols, 6))
+    ax[0, 0].imshow(utils.normals_to_image(n_gt, mask)); ax[0, 0].set_title("ground truth")
+    ax[1, 0].axis("off")
+    for c, (name, n, err) in enumerate(results, start=1):
+        ax[0, c].imshow(utils.normals_to_image(n, mask))
+        ax[0, c].set_title(f"{name}\nmean {err.mean():.2f}°")
+        img, vmax = utils.error_to_image(err, mask)
+        im = ax[1, c].imshow(img, cmap="jet", vmin=0, vmax=vmax)
+        ax[1, c].set_title("angular error [deg]")
+    for a in ax.ravel():
+        a.set_xticks([]); a.set_yticks([])
+    fig.colorbar(im, ax=ax[1, :].tolist(), shrink=0.8)
+    fig.suptitle(title)
+    fig.savefig(path, dpi=110, bbox_inches="tight")
+    plt.close(fig)
+
+
+def run_synthetic(args, rows):
+    rng = np.random.default_rng(args.seed)
+    N, mask = syn.sphere_normals(args.sphere_size)
+    L = syn.random_lights(args.nlights, rng)
+    print(f"[synthetic] sphere {args.sphere_size}px ({len(N)} normals), {len(L)} lights")
+    for st in syn.SETTINGS:
+        tag = "{" + ",".join(st) + "}"
+        I = syn.render(N, L, linear=st[0] == "Y", lambertian=st[1] == "Y", ambient=st[2] == "Y")
+        valid = valid_observations(I)
+        t0 = time.time()
+        n_ours = consensus_ps(I, L, valid, workers=args.workers)
+        t_ours = time.time() - t0
+        n_std = standard_ps(I, L, valid)
+        e_ours, e_std = utils.angular_error_deg(n_ours, N), utils.angular_error_deg(n_std, N)
+        for meth, e, t in [("consensus", e_ours, t_ours), ("standard PS", e_std, 0.0)]:
+            m, md = stats(e)
+            rows.append(dict(experiment="synthetic", scene=tag, method=meth, n_lights=len(L),
+                             mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=round(t, 1)))
+        print(f"  {tag}  consensus {stats(e_ours)[0]:.3f}/{stats(e_ours)[1]:.3f}  "
+              f"standard {stats(e_std)[0]:.3f}/{stats(e_std)[1]:.3f}  ({t_ours:.1f}s)")
+        save_maps(os.path.join(utils.FIG_DIR, f"synthetic_{''.join(st)}.png"),
+                  f"Synthetic sphere {tag} (linear response, Lambertian, ambient)", mask, N,
+                  [("consensus", n_ours, e_ours), ("standard PS", n_std, e_std)])
+
+    # light-direction plot (like the paper's insets)
+    fig, ax = plt.subplots(figsize=(3, 3))
+    ax.add_patch(plt.Circle((0, 0), 1, fill=False)); ax.scatter(L[:, 0], L[:, 1], s=8)
+    ax.set_aspect("equal"); ax.set_xlim(-1.05, 1.05); ax.set_ylim(-1.05, 1.05)
+    ax.set_title("light directions"); fig.savefig(os.path.join(utils.FIG_DIR, "synthetic_lights.png"), dpi=110)
+    plt.close(fig)
+
+
+def run_ablation_synthetic(args, rows):
+    rng = np.random.default_rng(args.seed)
+    N, mask = syn.sphere_normals(args.sphere_size)
+    L = syn.random_lights(args.nlights, rng)
+    I = syn.render(N, L, linear=False, lambertian=False, ambient=True)
+    valid = valid_observations(I)
+    print("[ablation] synthetic {N,N,Y}")
+    res = []
+    for name, p in ABLATIONS.items():
+        n = consensus_ps(I, L, valid, params=p, workers=args.workers)
+        e = utils.angular_error_deg(n, N)
+        m, md = stats(e)
+        rows.append(dict(experiment="ablation", scene="synthetic {N,N,Y}", method=name, n_lights=len(L),
+                         mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=""))
+        print(f"  {name:18s} {m:.3f}/{md:.3f}")
+        res.append((name, n, e))
+    save_maps(os.path.join(utils.FIG_DIR, "ablation_synthetic.png"),
+              "Effect of each constraint (synthetic {N,N,Y})", mask, N, res)
+
+
+def diligent_dir():
+    for cand in [utils.data_file("DiLiGenT", "pmsData"), utils.data_file("pmsData")]:
+        if os.path.isdir(cand):
+            return cand
+    return None
+
+
+def run_diligent(args, rows, ablation_obj="catPNG"):
+    root = diligent_dir()
+    if root is None:
+        print("[diligent] data/DiLiGenT/pmsData not found, skipping (see data/README-data.txt)")
+        return
+    rng = np.random.default_rng(args.seed)
+    light_ids = None
+    if args.diligent_lights and args.diligent_lights < 96:
+        light_ids = np.sort(rng.choice(96, args.diligent_lights, replace=False))
+    objects = args.objects.split(",") if args.objects else DILIGENT_OBJECTS
+    if args.exp == "ablation":
+        objects = [ablation_obj]
+    for obj in objects:
+        path = os.path.join(root, obj)
+        if not os.path.isdir(path):
+            print(f"[diligent] {obj} missing, skipped"); continue
+        d = utils.load_diligent(path, downsample=args.downsample, light_ids=light_ids)
+        I, L, N, mask = d["I"], d["L"], d["N_gt"], d["mask"]
+        valid = valid_observations(I, d["sat"])
+        t0 = time.time()
+        n_ours = consensus_ps(I, L, valid, workers=args.workers)
+        t_ours = time.time() - t0
+        n_std = standard_ps(I, L, valid)
+        e_ours, e_std = utils.angular_error_deg(n_ours, N), utils.angular_error_deg(n_std, N)
+        name = obj.replace("PNG", "")
+        for meth, e, t in [("consensus", e_ours, t_ours), ("standard PS", e_std, 0.0)]:
+            m, md = stats(e)
+            rows.append(dict(experiment="diligent", scene=name, method=meth, n_lights=len(L),
+                             mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=round(t, 1)))
+        print(f"[diligent] {name:8s} {len(N)} px  consensus {stats(e_ours)[0]:.2f}/{stats(e_ours)[1]:.2f}  "
+              f"standard {stats(e_std)[0]:.2f}/{stats(e_std)[1]:.2f}  ({t_ours:.0f}s)")
+        save_maps(os.path.join(utils.FIG_DIR, f"diligent_{name}.png"), f"DiLiGenT {name}", mask, N,
+                  [("consensus", n_ours, e_ours), ("standard PS", n_std, e_std)])
+
+        if args.exp in ("all", "ablation") and obj == ablation_obj:
+            res = []
+            for an, p in ABLATIONS.items():
+                n = n_ours if an == "all three" else consensus_ps(I, L, valid, params=p, workers=args.workers)
+                e = utils.angular_error_deg(n, N)
+                m, md = stats(e)
+                rows.append(dict(experiment="ablation", scene=f"diligent {name}", method=an, n_lights=len(L),
+                                 mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=""))
+                print(f"  ablation {an:18s} {m:.2f}/{md:.2f}")
+                res.append((an, n, e))
+            save_maps(os.path.join(utils.FIG_DIR, f"ablation_diligent_{name}.png"),
+                      f"Effect of each constraint (DiLiGenT {name})", mask, N, res)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--exp", default="all", choices=["all", "synthetic", "diligent", "ablation"])
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--workers", type=int, default=0, help="processes (0 = all CPU cores)")
+    ap.add_argument("--nlights", type=int, default=50, help="lights in the simulation (paper: ~50)")
+    ap.add_argument("--sphere-size", type=int, default=128)
+    ap.add_argument("--diligent-lights", type=int, default=50, help="random subset of the 96 DiLiGenT lights")
+    ap.add_argument("--downsample", type=int, default=2, help="DiLiGenT image downsampling factor")
+    ap.add_argument("--objects", default="", help="comma list of DiLiGenT objects, e.g. ballPNG,catPNG")
+    ap.add_argument("--quick", action="store_true", help="small sizes for a fast smoke test")
+    ap.add_argument("--out", default=os.path.join(utils.RESULTS_DIR, "metrics.csv"))
+    args = ap.parse_args()
+    if args.quick:
+        args.sphere_size, args.downsample = 48, 8
+    args.workers = args.workers or os.cpu_count()
+
+    utils.set_seed(args.seed)
+    utils.ensure_dirs()
+    rows = []
+    t0 = time.time()
+    if args.exp in ("all", "synthetic"):
+        run_synthetic(args, rows)
+    if args.exp in ("all", "ablation"):
+        run_ablation_synthetic(args, rows)
+    if args.exp in ("all", "diligent", "ablation"):
+        run_diligent(args, rows)
+
+    with open(args.out, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["experiment", "scene", "method", "n_lights",
+                                          "mean_deg", "median_deg", "runtime_s"])
+        w.writeheader(); w.writerows(rows)
+    print(f"wrote {args.out}  (total {time.time() - t0:.0f}s)")
+
+
+if __name__ == "__main__":
+    main()
