@@ -43,14 +43,17 @@ def stats(err):
 def save_maps(path, title, mask, n_gt, results):
     """results: list of (name, normals, err)."""
     cols = 1 + len(results)
+    ys, xs = np.where(mask)
+    pad = 3
+    crop = (slice(max(ys.min() - pad, 0), ys.max() + pad + 1), slice(max(xs.min() - pad, 0), xs.max() + pad + 1))
     fig, ax = plt.subplots(2, cols, figsize=(3 * cols, 6))
-    ax[0, 0].imshow(utils.normals_to_image(n_gt, mask)); ax[0, 0].set_title("ground truth")
+    ax[0, 0].imshow(utils.normals_to_image(n_gt, mask)[crop]); ax[0, 0].set_title("ground truth")
     ax[1, 0].axis("off")
     for c, (name, n, err) in enumerate(results, start=1):
-        ax[0, c].imshow(utils.normals_to_image(n, mask))
+        ax[0, c].imshow(utils.normals_to_image(n, mask)[crop])
         ax[0, c].set_title(f"{name}\nmean {err.mean():.2f}°")
         img, vmax = utils.error_to_image(err, mask)
-        im = ax[1, c].imshow(img, cmap="jet", vmin=0, vmax=vmax)
+        im = ax[1, c].imshow(img[crop], cmap="jet", vmin=0, vmax=vmax)
         ax[1, c].set_title("angular error [deg]")
     for a in ax.ravel():
         a.set_xticks([]); a.set_yticks([])
@@ -124,13 +127,20 @@ def run_diligent(args, rows, ablation_obj="catPNG"):
     if root is None:
         print("[diligent] data/DiLiGenT/pmsData not found, skipping (see data/README-data.txt)")
         return
+    for nl in [int(x) for x in str(args.diligent_lights).split(",")]:
+        run_diligent_once(args, rows, root, nl, ablation_obj if nl == 96 or args.exp == "ablation" else None)
+
+
+def run_diligent_once(args, rows, root, nl, ablation_obj):
     rng = np.random.default_rng(args.seed)
     light_ids = None
-    if args.diligent_lights and args.diligent_lights < 96:
-        light_ids = np.sort(rng.choice(96, args.diligent_lights, replace=False))
+    if nl < 96:
+        light_ids = np.sort(rng.choice(96, nl, replace=False))
     objects = args.objects.split(",") if args.objects else DILIGENT_OBJECTS
     if args.exp == "ablation":
         objects = [ablation_obj]
+    if args.quick:
+        objects = objects[:2] + ([ablation_obj] if ablation_obj and ablation_obj not in objects[:2] else [])
     for obj in objects:
         path = os.path.join(root, obj)
         if not os.path.isdir(path):
@@ -144,13 +154,14 @@ def run_diligent(args, rows, ablation_obj="catPNG"):
         n_std = standard_ps(I, L, valid)
         e_ours, e_std = utils.angular_error_deg(n_ours, N), utils.angular_error_deg(n_std, N)
         name = obj.replace("PNG", "")
+        tag = f"{name}_{len(L)}lights"
         for meth, e, t in [("consensus", e_ours, t_ours), ("standard PS", e_std, 0.0)]:
             m, md = stats(e)
             rows.append(dict(experiment="diligent", scene=name, method=meth, n_lights=len(L),
                              mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=round(t, 1)))
-        print(f"[diligent] {name:8s} {len(N)} px  consensus {stats(e_ours)[0]:.2f}/{stats(e_ours)[1]:.2f}  "
+        print(f"[diligent {len(L)} lights] {name:8s} {len(N)} px  consensus {stats(e_ours)[0]:.2f}/{stats(e_ours)[1]:.2f}  "
               f"standard {stats(e_std)[0]:.2f}/{stats(e_std)[1]:.2f}  ({t_ours:.0f}s)")
-        save_maps(os.path.join(utils.FIG_DIR, f"diligent_{name}.png"), f"DiLiGenT {name}", mask, N,
+        save_maps(os.path.join(utils.FIG_DIR, f"diligent_{tag}.png"), f"DiLiGenT {name}, {len(L)} lights", mask, N,
                   [("consensus", n_ours, e_ours), ("standard PS", n_std, e_std)])
 
         if args.exp in ("all", "ablation") and obj == ablation_obj:
@@ -174,14 +185,15 @@ def main():
     ap.add_argument("--workers", type=int, default=0, help="processes (0 = all CPU cores)")
     ap.add_argument("--nlights", type=int, default=50, help="lights in the simulation (paper: ~50)")
     ap.add_argument("--sphere-size", type=int, default=128)
-    ap.add_argument("--diligent-lights", type=int, default=50, help="random subset of the 96 DiLiGenT lights")
-    ap.add_argument("--downsample", type=int, default=2, help="DiLiGenT image downsampling factor")
+    ap.add_argument("--diligent-lights", default="96,50",
+                    help="comma list: run DiLiGenT with all 96 lights and with a random subset of 50 (paper used ~50)")
+    ap.add_argument("--downsample", type=int, default=1, help="DiLiGenT image downsampling factor")
     ap.add_argument("--objects", default="", help="comma list of DiLiGenT objects, e.g. ballPNG,catPNG")
     ap.add_argument("--quick", action="store_true", help="small sizes for a fast smoke test")
     ap.add_argument("--out", default=os.path.join(utils.RESULTS_DIR, "metrics.csv"))
     args = ap.parse_args()
     if args.quick:
-        args.sphere_size, args.downsample = 48, 8
+        args.sphere_size, args.downsample, args.diligent_lights = 48, 8, "96"
     args.workers = args.workers or os.cpu_count()
 
     utils.set_seed(args.seed)

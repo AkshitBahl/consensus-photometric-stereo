@@ -21,7 +21,8 @@ DATA
 
 Preprocessing (done in code/utils.py::load_diligent and code/consensus_ps.py):
    - every image divided by its light intensity (per RGB channel), then RGB averaged to grey
-   - images downsampled by 2 (every 2nd pixel, flag --downsample), only pixels inside mask.png used
-   - 50 of the 96 lights chosen at random with the seed (paper used ~50 images; flag --diligent-lights)
+   - optional downsampling (every k-th pixel; flag --downsample, default 1 = none), only pixels inside mask.png used
+   - run with all 96 lights, and again with 50 lights chosen at random with the seed
+     (the paper used ~50 images; flag --diligent-lights)
    - saturated observations (raw value >= 99.5% of 65535) and shadowed observations
      (o <= o_min + 0.02*(o_max - o_min) per pixel) are excluded, for both methods
