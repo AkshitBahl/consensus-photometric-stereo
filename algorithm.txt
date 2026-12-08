@@ -1,0 +1,45 @@
+Consensus Photometric Stereo -- pseudocode of the core algorithm
+(Higo, Matsushita, Ikeuchi, CVPR 2010; our implementation in code/consensus_ps.py)
+
+Inputs : images o[p, f] for pixels p and lights f = 1..F (fixed camera)
+         unit light directions l[f]
+Params : k = 5, t = 50, NM = 8, lambda1 = 8, lambda2 = 1, lambda3 = 300
+         tau_sim = 0.01 (relative "similar intensity" threshold, our choice)
+         iso_size = 3 (observations per isotropy set, our choice)
+Output : unit surface normal n[p] for every pixel
+
+Algorithm 1 Consensus photometric stereo
+ 1: procedure CONSENSUS_PS(o, l)
+ 2:     for each pixel p do                                  # pixels are independent (run in parallel)
+ 3:         V <- { f : o[p,f] not saturated and o[p,f] > o_min + 0.02 (o_max - o_min) }   # drop shadows
+ 4:         sort the valid observations so that o_1 <= o_2 <= ... <= o_m
+ 5:         tau <- tau_sim * o_m
+ 6:         # Monotonicity: brighter means the normal is closer to that light
+ 7:         D <- {}
+ 8:         for i = 1 to m do
+ 9:             J <- the NM largest j with o_j < o_i - tau   # closest clearly-darker observations
+10:             for each j in J do  D <- D + { l_i - l_j }    # want n . (l_i - l_j) > 0
+11:         # Visibility: a lit point faces its light
+12:         Vis <- { l_i : i = 1..m }                          # want n . l_i > 0
+13:         # Isotropy: (almost) equal brightness means equal angle to those lights
+14:         C <- {}
+15:         for a = 1 to m - iso_size + 1 do
+16:             S <- {a, ..., a + iso_size - 1}
+17:             if o_(a+iso_size-1) - o_a < tau then
+18:                 for each j in S do  C <- C + { l_j - mean_{i in S} l_i }   # want n . c = 0
+19:         # Energy (eq. 10-13), s(x) = (1 - k x) / (1 + exp(t x))
+20:         E(n) = lambda1/|D|  * sum_{d in D}   s(n . d)
+21:              + lambda2/|Vis|* sum_{v in Vis} s(n . v)
+22:              + lambda3/|C|  * sum_{c in C}   (n . c)^2
+23:              + (1 - |n|^2)^2
+24:         n0 <- l_f of the brightest valid observation          # initial guess
+25:         n  <- LEVENBERG_MARQUARDT(E, n0)                     # E written as a sum of squared residuals
+26:         n[p] <- n / |n|
+27:     return n
+
+Algorithm 2 Baseline: standard (Lambertian) photometric stereo, same valid set V
+ 1: for each pixel p do
+ 2:     g <- argmin_g  sum_{f in V} (o[p,f] - l_f . g)^2          # 3x3 least squares
+ 3:     n[p] <- g / |g|
+
+Evaluation: angular error = arccos(n_est . n_gt) in degrees; mean and median over object pixels.

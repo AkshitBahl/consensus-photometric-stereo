@@ -1,0 +1,2 @@
+DiLiGenT photometric stereo benchmark (Shi et al., CVPR 2016): https://sites.google.com/site/photometricstereodata/single
+Download DiLiGenT.zip, put it in data/, then run: bash data/prepare_data.sh (run.sh does this).
