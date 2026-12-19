@@ -1,14 +1,14 @@
 ---
 title: "Reproducing *Consensus Photometric Stereo*"
 subtitle: "Computer Vision — research paper reproduction project"
-author: "Akshit Bahl"
+author: "Akshit Bahl, Sheharyar Asif Abbasi, Fahad Ali"
 ---
 
 # 1. Title, authors, article
 
 **Reproduced paper:** T. Higo, Y. Matsushita, K. Ikeuchi, "Consensus Photometric Stereo", *IEEE Conf. on Computer Vision and Pattern Recognition (CVPR)*, 2010, pp. 1157–1164.
 
-**Reproduction by:** Akshit Bahl. The code, data instructions and results are in the accompanying archive. Run it with `bash run.sh`.
+**Reproduction by:** Akshit Bahl, Sheharyar Asif Abbasi and Fahad Ali. The code, data instructions and results are in the accompanying archive. Run it with `bash run.sh`.
 
 # 2. Summary
 
