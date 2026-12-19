@@ -37,6 +37,15 @@ Algorithm 1 Consensus photometric stereo
 26:         n[p] <- n / |n|
 27:     return n
 
+Algorithm 1b Specular-lobe variant (paper Sec. 2.1), for surfaces with only specular reflection
+ 1: v <- (0, 0, 1)                                           # view direction
+ 2: h_f <- (l_f + v) / |l_f + v| for every light f            # half vectors
+ 3: run CONSENSUS_PS with these changes:
+ 4:     monotonicity and isotropy use h instead of l          # D <- {h_i - h_j},  C <- {h_j - mean h}
+ 5:     visibility still uses l                               # want n . l_i > 0
+ 6:     lambda3 <- 30                                         # paper, Sec. 4
+ 7:     n0 <- h_f of the brightest valid observation          # our choice (paper: brightest light)
+
 Algorithm 2 Baseline: standard (Lambertian) photometric stereo, same valid set V
  1: for each pixel p do
  2:     g <- argmin_g  sum_{f in V} (o[p,f] - l_f . g)^2          # 3x3 least squares

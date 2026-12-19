@@ -10,6 +10,12 @@ it with Levenberg-Marquardt:
   E2 = 1/N2 sum_i                  s(n.l_i)             (eq. 11)
   E3 = 1/sum|S| sum_S sum_{j in S} (n.l_j - mean_S n.l)^2  (eq. 12)
   s(x) = (1 - k x) / (1 + exp(t x))                     (Fig. 5)
+
+Specular lobes (Sec. 2.1): for surfaces with only specular reflection the
+brightness grows with n.h, where h = (l + v)/|l + v| is the half vector between
+the light l and the view direction v. Monotonicity and isotropy then use h in
+place of l; visibility still uses n.l > 0. The paper changes only lam3 to 30.
+Use params=SPECULAR_PARAMS for this variant.
 """
 import multiprocessing as mp
 
@@ -22,7 +28,17 @@ DEFAULT_PARAMS = dict(
     lam1=8.0, lam2=1.0, lam3=300.0,      # paper, diffuse objects
     tau_sim=0.01,    # ours: |o_i-o_j| < tau_sim*max(o) counts as "similar" (not given in paper)
     iso_size=3,      # ours: size of each set of similar observations (paper: "more than two")
+    specular=False,  # True: specular-lobe variant (Sec. 2.1), uses half vectors h
+    view=(0.0, 0.0, 1.0),  # view direction v (orthographic camera looking along -z)
 )
+
+SPECULAR_PARAMS = dict(specular=True, lam3=30.0)   # paper, Sec. 4: lam3 = 30 for specular objects
+
+
+def half_vectors(L, view=(0.0, 0.0, 1.0)):
+    """h = (l + v) / |l + v| for every light direction l (rows of L)."""
+    H = L + np.asarray(view, dtype=np.float64)[None]
+    return H / np.linalg.norm(H, axis=1, keepdims=True).clip(1e-12)
 
 
 def s_func(x, k, t):
@@ -32,13 +48,17 @@ def s_func(x, k, t):
     return s, ds
 
 
-def build_constraints(o, L, p):
+def build_constraints(o, L, p, H=None):
     """o: (m,) valid intensities of one pixel, L: (m,3) their lights.
+    H: (m,3) vectors used by monotonicity and isotropy (half vectors for the
+    specular variant); defaults to L (diffuse case).
 
     Returns D (monotonicity difference vectors), V (visibility lights) and
-    C (isotropy rows l_j - mean_S l, one per member of each set)."""
+    C (isotropy rows h_j - mean_S h, one per member of each set)."""
+    if H is None:
+        H = L
     order = np.argsort(o)
-    o_s, L_s = o[order], L[order]
+    o_s, L_s, H_s = o[order], L[order], H[order]
     m = len(o_s)
     tau = p["tau_sim"] * o_s[-1]
 
@@ -50,7 +70,7 @@ def build_constraints(o, L, p):
         for d in range(p["NM"]):
             j = last - d
             ok = j >= 0
-            D.append(L_s[ok] - L_s[j[ok]])
+            D.append(H_s[ok] - H_s[j[ok]])
         D = np.concatenate(D) if D else np.zeros((0, 3))
     else:
         D = np.zeros((0, 3))
@@ -61,14 +81,14 @@ def build_constraints(o, L, p):
     if p["lam3"] > 0 and m >= q:
         for a in range(m - q + 1):
             if o_s[a + q - 1] - o_s[a] < tau:
-                Ls = L_s[a:a + q]
-                C.append(Ls - Ls.mean(axis=0))
+                Hs = H_s[a:a + q]
+                C.append(Hs - Hs.mean(axis=0))
     C = np.concatenate(C) if C else np.zeros((0, 3))
     return D, L_s, C
 
 
-def solve_pixel(o, L, n0, p):
-    D, V, C = build_constraints(o, L, p)
+def solve_pixel(o, L, n0, p, H=None):
+    D, V, C = build_constraints(o, L, p, H)
     k, t = p["k"], p["t"]
     w1 = p["lam1"] / max(len(D), 1)
     w2 = p["lam2"] / max(len(V), 1)
@@ -110,14 +130,16 @@ def solve_pixel(o, L, n0, p):
 
 def _worker(args):
     I, valid, init_idx, L, p = args
+    # Diffuse: monotonicity/isotropy use l. Specular lobes: they use h (Sec. 2.1).
+    H = half_vectors(L, p["view"]) if p["specular"] else L
     out = np.zeros((len(I), 3))
     for q in range(len(I)):
         v = valid[q]
-        n0 = L[init_idx[q]].copy()
+        n0 = H[init_idx[q]].copy()   # brightest light (diffuse) or its half vector (specular)
         if v.sum() < 3:
             out[q] = n0
             continue
-        out[q] = solve_pixel(I[q, v], L[v], n0, p)
+        out[q] = solve_pixel(I[q, v], L[v], n0, p, H[v])
     return out
 
 

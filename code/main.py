@@ -2,6 +2,7 @@
 
   python3 code/main.py                    # everything (synthetic + DiLiGenT + ablation)
   python3 code/main.py --exp synthetic    # only the simulation table (paper Fig. 6)
+  python3 code/main.py --exp specular     # only the specular-lobe spheres (paper Sec. 2.1)
   python3 code/main.py --quick            # small/fast version for a smoke test
 
 Outputs go to results/ (metrics.csv and figures/).
@@ -20,7 +21,7 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from consensus_ps import consensus_ps, valid_observations  # noqa: E402
+from consensus_ps import consensus_ps, valid_observations, SPECULAR_PARAMS  # noqa: E402
 from standard_ps import standard_ps  # noqa: E402
 import synthetic as syn  # noqa: E402
 import utils  # noqa: E402
@@ -95,6 +96,43 @@ def run_synthetic(args, rows):
     plt.close(fig)
 
 
+def run_specular(args, rows):
+    """Specular-only (metal-like) spheres, paper Sec. 2.1. The paper shows only a
+    qualitative result (Fig. 12, clip scene); we measure it on simulated spheres."""
+    rng = np.random.default_rng(args.seed)
+    N, mask = syn.sphere_normals(args.sphere_size)
+    # Highlights only appear where n is close to h, and h lies halfway between l and v,
+    # so we spread the lights over the whole camera-facing hemisphere.
+    L = syn.random_lights(args.nlights, rng, max_polar_deg=90.0)
+    tilt = np.degrees(np.arccos(np.clip(N[:, 2], -1, 1)))
+    central = tilt < 30.0
+    print(f"[specular] sphere {args.sphere_size}px, {len(L)} lights, Cook-Torrance lobe (m={syn.M_SPEC})")
+    for st in syn.SPEC_SETTINGS:
+        tag = "{" + ",".join(st) + "}"
+        I = syn.render_specular(N, L, linear=st[0] == "Y", ambient=st[1] == "Y")
+        valid = valid_observations(I)
+        t0 = time.time()
+        n_spec = consensus_ps(I, L, valid, params=SPECULAR_PARAMS, workers=args.workers)
+        t_spec = time.time() - t0
+        n_diff = consensus_ps(I, L, valid, workers=args.workers)
+        n_std = standard_ps(I, L, valid)
+        res = [("consensus, specular (h)", n_spec, t_spec), ("consensus, diffuse (l)", n_diff, ""),
+               ("standard PS", n_std, "")]
+        msg = []
+        for meth, n, t in res:
+            e = utils.angular_error_deg(n, N)
+            for region, sel in [("tilt<30", central), ("whole sphere", np.ones_like(central))]:
+                m, md = stats(e[sel])
+                rows.append(dict(experiment="specular", scene=f"{tag} {region}", method=meth, n_lights=len(L),
+                                 mean_deg=round(m, 3), median_deg=round(md, 3),
+                                 runtime_s=round(t, 1) if t != "" else ""))
+            msg.append(f"{meth} {stats(e[central])[0]:.2f}/{stats(e)[0]:.2f}")
+        print(f"  {tag}  (mean tilt<30 / whole)  " + "  ".join(msg))
+        save_maps(os.path.join(utils.FIG_DIR, f"specular_{''.join(st)}.png"),
+                  f"Specular-only sphere {tag} (linear response, ambient)", mask, N,
+                  [(meth, n, utils.angular_error_deg(n, N)) for meth, n, _ in res])
+
+
 def run_ablation_synthetic(args, rows):
     rng = np.random.default_rng(args.seed)
     N, mask = syn.sphere_normals(args.sphere_size)
@@ -155,14 +193,23 @@ def run_diligent_once(args, rows, root, nl, ablation_obj):
         e_ours, e_std = utils.angular_error_deg(n_ours, N), utils.angular_error_deg(n_std, N)
         name = obj.replace("PNG", "")
         tag = f"{name}_{len(L)}lights"
-        for meth, e, t in [("consensus", e_ours, t_ours), ("standard PS", e_std, 0.0)]:
+        methods = [("consensus", e_ours, t_ours), ("standard PS", e_std, 0.0)]
+        maps = [("consensus", n_ours, e_ours), ("standard PS", n_std, e_std)]
+        if args.exp in ("all", "diligent") and len(L) == 96:
+            # Specular-lobe variant (Sec. 2.1) on the same input, all 96 lights only.
+            t0 = time.time()
+            n_spec = consensus_ps(I, L, valid, params=SPECULAR_PARAMS, workers=args.workers)
+            t_spec = time.time() - t0
+            e_spec = utils.angular_error_deg(n_spec, N)
+            methods.append(("consensus (specular)", e_spec, t_spec))
+            maps.insert(1, ("consensus (specular)", n_spec, e_spec))
+        for meth, e, t in methods:
             m, md = stats(e)
             rows.append(dict(experiment="diligent", scene=name, method=meth, n_lights=len(L),
                              mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=round(t, 1)))
-        print(f"[diligent {len(L)} lights] {name:8s} {len(N)} px  consensus {stats(e_ours)[0]:.2f}/{stats(e_ours)[1]:.2f}  "
-              f"standard {stats(e_std)[0]:.2f}/{stats(e_std)[1]:.2f}  ({t_ours:.0f}s)")
-        save_maps(os.path.join(utils.FIG_DIR, f"diligent_{tag}.png"), f"DiLiGenT {name}, {len(L)} lights", mask, N,
-                  [("consensus", n_ours, e_ours), ("standard PS", n_std, e_std)])
+        print(f"[diligent {len(L)} lights] {name:8s} {len(N)} px  "
+              + "  ".join(f"{m} {stats(e)[0]:.2f}/{stats(e)[1]:.2f}" for m, e, _ in methods) + f"  ({t_ours:.0f}s)")
+        save_maps(os.path.join(utils.FIG_DIR, f"diligent_{tag}.png"), f"DiLiGenT {name}, {len(L)} lights", mask, N, maps)
 
         if args.exp in ("all", "ablation") and obj == ablation_obj:
             res = []
@@ -180,7 +227,7 @@ def run_diligent_once(args, rows, root, nl, ablation_obj):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--exp", default="all", choices=["all", "synthetic", "diligent", "ablation"])
+    ap.add_argument("--exp", default="all", choices=["all", "synthetic", "specular", "diligent", "ablation"])
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--workers", type=int, default=0, help="processes (0 = all CPU cores)")
     ap.add_argument("--nlights", type=int, default=50, help="lights in the simulation (paper: ~50)")
@@ -202,6 +249,8 @@ def main():
     t0 = time.time()
     if args.exp in ("all", "synthetic"):
         run_synthetic(args, rows)
+    if args.exp in ("all", "specular"):
+        run_specular(args, rows)
     if args.exp in ("all", "ablation"):
         run_ablation_synthetic(args, rows)
     if args.exp in ("all", "diligent", "ablation"):
