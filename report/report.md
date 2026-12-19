@@ -18,6 +18,8 @@ We implemented the method and a Lambertian baseline in Python. We reproduced the
 
 The simulation reproduces the paper's main claim: our implementation reaches 0.49–0.57° mean error in every setting, against 0.71–0.74° in the paper. Standard photometric stereo degrades to 4.6–15.3° once any assumption is broken. On DiLiGenT the method lowers the average error from 15.0° to 11.4° and wins on 8 of 10 objects. It loses on the strongly glossy *bear* and *pot1* objects, where diffuse and specular reflection mix, which is a limitation the paper states itself.
 
+We also implemented the paper's specular-lobe variant, which uses the half vector instead of the light direction. On simulated metal-like spheres it reaches about 1° where highlights are observed, while the diffuse version and standard PS fail (18° and 25–33°). On DiLiGenT, which mixes diffuse and specular reflection, it helps only on the metallic-paint *cow* (12.4° to 11.1°).
+
 # 3. Implementation
 
 ## 3.1 Data acquisition
@@ -28,6 +30,7 @@ The simulation reproduces the paper's main claim: our implementation reaches 0.4
   * ambient term $a=0$ or $a=0.1$.
 
   The paper shows its curves only as plots, so these are our monotonic stand-ins of similar shape.
+* **Specular-only spheres (paper Sec. 2.1).** The paper shows only a picture for its specular "clip" scene, so we measure the variant on simulated metal-like spheres (`synthetic.render_specular`). The surface has no diffuse part. Its specular lobe is Cook–Torrance: Beckmann distribution with roughness $m=0.3$, Schlick Fresnel with $F_0=0.9$, Torrance–Sparrow masking, $r = DFG/(4\,\mathbf n\cdot\mathbf v)$ for $\mathbf n\cdot\mathbf l>0$. We use 4 settings, {linear response, ambient light}, with the same response curve and ambient term as above. The 50 lights are spread over the whole camera-facing hemisphere (seed 0), because the half vector only reaches half of the light's angle from the view direction.
 * **DiLiGenT** (Shi et al., CVPR 2016), <https://sites.google.com/site/photometricstereodata/single>. It contains 10 real objects, each with 96 16-bit images, calibrated light directions and intensities, an object mask and ground-truth normals. It replaces the paper's five real scenes (yellow sphere, terracotta, statue, relief, clip), which were never released and have no ground truth. Download and unpacking are described in `data/README-data.txt`.
 
 ## 3.2 Preprocessing
@@ -49,6 +52,8 @@ The method runs independently on every pixel (pseudocode in `algorithm.txt`):
 5. **Energy.** $E=\lambda_1E_1+\lambda_2E_2+\lambda_3E_3+(1-|\mathbf n|^2)^2$. $E_1$ and $E_2$ use the paper's soft step $s(x)=(1-kx)/(1+e^{tx})$.
 6. **Minimise** with Levenberg–Marquardt (`scipy.optimize.least_squares`, method `lm`, analytic Jacobian). Start from the light direction of the brightest valid observation. Normalise the result.
 
+**Specular-lobe variant (paper Sec. 2.1).** For surfaces with only specular reflection, the brightness grows with $\mathbf n\cdot\mathbf h$, where $\mathbf h=(\mathbf l+\mathbf v)/|\mathbf l+\mathbf v|$ is the half vector between the light and the view direction $\mathbf v=(0,0,1)$. Monotonicity and isotropy then use $\mathbf h_i$ in place of $\mathbf l_i$; visibility still uses $\mathbf n\cdot\mathbf l_i>0$. Everything else is unchanged except $\lambda_3=30$, as in the paper (`SPECULAR_PARAMS` in `code/consensus_ps.py`). We start from the half vector of the brightest observation.
+
 Parameters are those of the paper: $k=5$, $t=50$, $N_M=8$, $\lambda_1=8$, $\lambda_2=1$, $\lambda_3=300$. The baseline is standard Lambertian photometric stereo (per-pixel least squares). Error is the angle between the estimated and the true normal, reported as mean and median over all pixels.
 
 ## 3.4 Differences from the original paper
@@ -59,13 +64,15 @@ Parameters are those of the paper: $k=5$, $t=50$, $N_M=8$, $\lambda_1=8$, $\lamb
   * the isotropy set size (3);
   * the shadow threshold;
   * the exact non-linear response and non-Lambertian curves of the simulation;
-  * the sphere size and the light distribution.
-* **Not done:** the specular-lobe variant (using the half vector instead of the light vector) and the 3D reconstruction and relighting of Fig. 13, because of time.
+  * the sphere size and the light distribution;
+  * for the specular variant: the lobe model of the simulation, the light spread, and starting from the half vector of the brightest observation (the paper says only "the brightest light").
+* **Specular variant evaluated differently:** the paper shows one real specular scene as a picture. We report numbers on simulated spheres and on DiLiGenT instead.
+* **Not done:** the 3D reconstruction and relighting of Fig. 13, because of time.
 * **Speed:** pixels are processed in parallel on 4 cores.
 
 ## 3.5 Reproducibility settings
 
-Seed 0, set through `numpy.random.default_rng(0)` for the lights and the 50-light subset. `utils.set_seed` also seeds `random` and `numpy`. The optimisation is deterministic. Hardware: Intel Xeon @ 2.10 GHz (4 vCPU), 15 GB RAM, no GPU. A full run of `run.sh` takes about 11 minutes. One DiLiGenT object takes 11–42 s with 96 lights, against 592 s reported in the paper for one image set on a single 2010 CPU core.
+Seed 0, set through `numpy.random.default_rng(0)` for the lights and the 50-light subset. `utils.set_seed` also seeds `random` and `numpy`. The optimisation is deterministic. Hardware: Intel Xeon @ 2.30 GHz (4 vCPU), 15 GB RAM, no GPU, Python 3.13. A full run of `run.sh` takes about 12 minutes. One DiLiGenT object takes 8–30 s with 96 lights, against 592 s reported in the paper for one image set on a single 2010 CPU core.
 
 # 4. Results
 
@@ -102,6 +109,22 @@ Seed 0, set through `numpy.random.default_rng(0)` for the lights and the 50-ligh
 
 As a sanity check, our standard PS numbers match the baseline published with DiLiGenT (ball 4.10, cat 8.41, pot1 8.89, bear 8.39, cow 25.60). Using all observations, without shadow removal, we obtain 4.29, 8.45, 9.12, 8.94 and 25.61.
 
+**Table 2b. Specular-lobe variant on DiLiGenT (96 lights).** Mean angular error [deg]; the best of the three is in bold.
+
+| Object | Consensus, diffuse ($\mathbf l$) | Consensus, specular ($\mathbf h$) | Standard PS |
+|---|---|---|---|
+| ball | **2.93** | 4.39 | 3.20 |
+| bear | 10.23 | 12.19 | **7.81** |
+| buddha | **11.93** | 12.60 | 13.77 |
+| cat | **7.32** | 8.19 | 7.93 |
+| cow | 12.35 | **11.12** | 26.30 |
+| goblet | **12.25** | 13.20 | 17.87 |
+| harvest | **19.77** | 19.84 | 30.53 |
+| pot1 | 8.69 | 9.41 | **8.51** |
+| pot2 | 12.36 | **12.35** | 14.93 |
+| reading | **15.91** | 17.13 | 19.61 |
+| **average** | **11.37** | 12.04 | 15.04 |
+
 **Table 3. Effect of each constraint (paper Fig. 11).** Mean / median [deg].
 
 | Constraints used | Synthetic {N,N,Y} | DiLiGenT cat (96) |
@@ -111,17 +134,28 @@ As a sanity check, our standard PS numbers match the baseline published with DiL
 | only visibility | 11.35 / 10.70 | 16.00 / 12.70 |
 | only isotropy | 1.55 / **0.38** | 12.37 / **4.93** |
 
+**Table 4. Specular-only spheres (paper Sec. 2.1).** Angular error [deg], mean / median. The setting is {linear response, ambient light}. "Centre" means normals within 30° of the view direction, where highlights are seen under many lights; "whole" is the full sphere.
+
+| Setting | Specular variant, centre | Specular variant, whole | Diffuse version, centre | Standard PS, centre |
+|---|---|---|---|---|
+| {Y,N} | **1.22** / 0.83 | 16.45 / 5.53 | 18.49 / 19.57 | 32.80 / 34.97 |
+| {N,N} | **1.03** / 0.69 | 13.47 / 4.58 | 18.01 / 19.08 | 30.92 / 32.56 |
+| {Y,Y} | **1.22** / 0.82 | 16.40 / 5.55 | 18.47 / 19.56 | 27.45 / 28.67 |
+| {N,Y} | **1.17** / 0.79 | 15.73 / 5.36 | 18.35 / 19.41 | 24.54 / 25.48 |
+
 ## 4.2 Qualitative results
 
 ![Synthetic sphere {N,N,Y}: non-linear camera, non-Lambertian surface, ambient light. Top: normal maps; bottom: error maps (0–30°).](../results/figures/synthetic_NNY.png){width=75%}
 
 ![Ablation on the synthetic sphere: as in the paper's Fig. 11, isotropy alone fails near the rim and visibility alone is weak; all three together are best.](../results/figures/ablation_synthetic.png){width=100%}
 
-![DiLiGenT cow (metallic paint): consensus 12.4° vs standard PS 26.3°.](../results/figures/diligent_cow_96lights.png){width=75%}
+![Specular-only sphere {N,Y}: non-linear camera and ambient light. The specular variant is accurate wherever highlights are observed; near the rim the normal can lean further than any half vector and the estimate fails. The diffuse version and standard PS fail almost everywhere.](../results/figures/specular_NY.png){width=85%}
 
-![DiLiGenT harvest: consensus 19.8° vs standard PS 30.5°. Both methods fail in the deep folds, where cast shadows and inter-reflections dominate.](../results/figures/diligent_harvest_96lights.png){width=75%}
+![DiLiGenT cow (metallic paint): consensus 12.4°, specular variant 11.1°, standard PS 26.3°.](../results/figures/diligent_cow_96lights.png){width=85%}
 
-![Failure case, DiLiGenT bear: consensus is worse than standard PS (10.2° vs 7.8°).](../results/figures/diligent_bear_96lights.png){width=75%}
+![DiLiGenT harvest: consensus 19.8° vs standard PS 30.5°. All methods fail in the deep folds, where cast shadows and inter-reflections dominate.](../results/figures/diligent_harvest_96lights.png){width=85%}
+
+![Failure case, DiLiGenT bear: consensus is worse than standard PS (10.2° vs 7.8°).](../results/figures/diligent_bear_96lights.png){width=85%}
 
 ![Ablation on DiLiGenT cat.](../results/figures/ablation_diligent_cat.png){width=100%}
 
@@ -137,6 +171,10 @@ Our consensus errors are slightly lower than the paper's (0.5° vs 0.7°). Our s
 
 The paper itself says the method handles surfaces that are *either* diffuse *or* specular, not both. Glossy highlights on top of a diffuse layer break monotonicity with respect to $\mathbf n\cdot\mathbf l$, because the highlight peaks near the half vector. The method then trusts the highlight ordering, while least squares averages it out. Bear is also known to have problems in its first 20 DiLiGenT images, which later papers often discard; we kept all images.
 
+**Specular lobes.** On the simulated metal spheres the variant does what the paper claims. Near the centre it reaches about 1° in all four settings, and like the diffuse method it does not care about the camera curve or ambient light. The diffuse version fails there (18°), because a highlight is brightest when $\mathbf n$ is near $\mathbf h$, not near $\mathbf l$, so its monotonicity pairs point the wrong way. Standard PS fails completely (25–33°). The error grows towards the rim (whole sphere 13–16°). This is a geometric limit, not a bug: $\mathbf h$ lies halfway between $\mathbf l$ and $\mathbf v$, so even lights at 90° give half vectors only up to 45° from the view direction. A normal that leans further than every half vector is outside all the cones, the constraints only tell its direction, not how far it leans, and the few observations there are weak highlight tails. The paper does not discuss this; it would need lights behind the object or a diffuse cue.
+
+On DiLiGenT the variant is worse on average (12.0° vs 11.4°) and better only on *cow* (−1.2°) and equal on *pot2*. These objects have a diffuse body plus highlights, and the variant assumes specular reflection only, so the diffuse part now breaks *its* monotonicity. This confirms the paper's own limitation: each version needs the reflection type it assumes, and handling both at once needs a separation step first (the paper suggests colour subspaces).
+
 Using 50 instead of 96 lights costs about 0.4° on average, consistent with the paper's analysis that accuracy improves with more lights.
 
 **Remaining gap to state of the art.** An 11.4° average is far from modern learning-based methods (below 7°). This is expected for a 2010 per-pixel method, which also has no cast-shadow or inter-reflection handling.
@@ -148,4 +186,4 @@ Using 50 instead of 96 lights costs about 0.4° on average, consistent with the 
 - [x] **Environment:** `requirements.txt` (numpy, scipy, matplotlib, opencv-python-headless).
 - [x] **Run instructions:** a single command, `bash run.sh`, with no file editing needed and relative paths only.
 - [x] **Random seeds:** seed 0 (`--seed`), used for the light directions and the 50-light subset via `numpy.random.default_rng`.
-- [x] **Expected outputs:** Tables 1–3 above, also listed in `README.md` and written to `results/metrics.csv`.
+- [x] **Expected outputs:** Tables 1–4 above, also listed in `README.md` and written to `results/metrics.csv`.

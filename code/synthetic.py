@@ -6,6 +6,10 @@ Image model (paper eq. 1):  o_i = f( E * r(n . l_i) + a )
   ambient           : a = 0               with ambient : a = AMBIENT
 The paper does not publish its exact curves, so these are our choices
 (monotonic, same shape as its Fig. 6 plots).
+
+Specular-only spheres (paper Sec. 2.1 / Fig. 12) use a Cook-Torrance lobe
+(Beckmann distribution D, Schlick Fresnel F, Torrance-Sparrow masking G) and
+no diffuse part, like a metal:  r = D F G / (4 n.v)  for n.l > 0.
 """
 import numpy as np
 
@@ -47,6 +51,33 @@ def render(N, L, linear=True, lambertian=True, ambient=False, rho=0.8, noise=0.0
     if noise > 0 and rng is not None:
         o = o + rng.normal(0, noise, o.shape)
     return o
+
+
+M_SPEC = 0.3    # Beckmann roughness of the specular lobe
+F0_SPEC = 0.9   # Fresnel reflectance at normal incidence (metal-like)
+VIEW = np.array([0.0, 0.0, 1.0])
+
+
+def render_specular(N, L, linear=True, ambient=False, m=M_SPEC, f0=F0_SPEC, view=VIEW):
+    """Specular-only (metal-like) sphere: Cook-Torrance lobe, no diffuse reflection."""
+    H = L + view[None]
+    H = H / np.linalg.norm(H, axis=1, keepdims=True)
+    nl = N @ L.T                                   # (P, F)
+    nh = np.clip(N @ H.T, 1e-6, 1.0)
+    nv = np.clip(N @ view, 1e-6, None)[:, None]
+    vh = np.clip(H @ view, 1e-6, None)[None, :]
+    lh = vh                                        # l.h = v.h for the half vector
+    tan2 = (1 - nh ** 2) / nh ** 2
+    D = np.exp(-tan2 / m ** 2) / (np.pi * m ** 2 * nh ** 4)
+    F = f0 + (1 - f0) * (1 - lh) ** 5
+    G = np.minimum(1.0, np.minimum(2 * nh * nv / vh, 2 * nh * np.clip(nl, 0, None) / vh))
+    r = np.where(nl > 0, D * F * G / (4 * nv), 0.0)
+    x = r / r.max() + (AMBIENT if ambient else 0.0)
+    x = x / x.max()
+    return x if linear else x ** (1 / GAMMA)
+
+
+SPEC_SETTINGS = [("Y", "N"), ("N", "N"), ("Y", "Y"), ("N", "Y")]   # {linear response, ambient}
 
 
 SETTINGS = [  # {linear response, Lambertian, ambient}, same order as the paper's table
