@@ -31,7 +31,7 @@ We also implemented the paper's specular-lobe variant, which uses the half vecto
 
   The paper shows its curves only as plots, so these are our monotonic stand-ins of similar shape.
 * **Specular-only spheres (paper Sec. 2.1).** The paper shows only a picture for its specular "clip" scene, so we measure the variant on simulated metal-like spheres (`synthetic.render_specular`). The surface has no diffuse part. Its specular lobe is Cook–Torrance: Beckmann distribution with roughness $m=0.3$, Schlick Fresnel with $F_0=0.9$, Torrance–Sparrow masking, $r = DFG/(4\,\mathbf n\cdot\mathbf v)$ for $\mathbf n\cdot\mathbf l>0$. We use 4 settings, {linear response, ambient light}, with the same response curve and ambient term as above. The 50 lights are spread over the whole camera-facing hemisphere (seed 0), because the half vector only reaches half of the light's angle from the view direction.
-* **DiLiGenT** (Shi et al., CVPR 2016), <https://sites.google.com/site/photometricstereodata/single>. It contains 10 real objects, each with 96 16-bit images, calibrated light directions and intensities, an object mask and ground-truth normals. It replaces the paper's five real scenes (yellow sphere, terracotta, statue, relief, clip), which were never released and have no ground truth. Download and unpacking are described in `data/README-data.txt`.
+* **DiLiGenT** (Shi et al., CVPR 2016), <https://sites.google.com/site/photometricstereodata/single>. It contains 10 real objects, each with 96 16-bit images, calibrated light directions and intensities, an object mask and ground-truth normals. It replaces the paper's five real scenes (yellow sphere, terracotta, statue, relief, clip), which were never released. In the paper only the yellow sphere is compared with a ground truth, and only as error maps (Fig. 7). We selected DiLiGenT because its publicly accessible images, calibrated lighting directions and ground-truth surface normals enable quantitative evaluation across ten different objects. Download and unpacking are described in `data/README-data.txt`.
 
 ## 3.2 Preprocessing
 
@@ -72,7 +72,7 @@ Parameters are those of the paper: $k=5$, $t=50$, $N_M=8$, $\lambda_1=8$, $\lamb
 
 ## 3.5 Reproducibility settings
 
-Seed 0, set through `numpy.random.default_rng(0)` for the lights and the 50-light subset. `utils.set_seed` also seeds `random` and `numpy`. The optimisation is deterministic. Hardware: Intel Xeon @ 2.30 GHz (4 vCPU), 15 GB RAM, no GPU, Python 3.13. A full run of `run.sh` takes about 12 minutes. One DiLiGenT object takes 8–30 s with 96 lights, against 592 s reported in the paper for one image set on a single 2010 CPU core.
+Seed 0, set through `numpy.random.default_rng(0)` for the lights and the 50-light subset. `utils.set_seed` also seeds `random` and `numpy`. The optimisation is deterministic. Hardware: Intel Xeon @ 2.30 GHz (4 vCPU), 15 GB RAM, no GPU, Python 3.13. A full run of `run.sh` takes about 12 minutes. One DiLiGenT object takes 8–30 s with 96 lights (standard PS: under 0.2 s, one least-squares solve per pixel; all runtimes are measured and stored in `metrics.csv`), against 592 s reported in the paper for one image set on a single 2010 CPU core.
 
 # 4. Results
 
@@ -107,7 +107,7 @@ Seed 0, set through `numpy.random.default_rng(0)` for the lights and the 50-ligh
 | reading | **15.91** | 19.61 | **15.98** | 18.95 |
 | **average** | **11.37** | 15.04 | **11.74** | 14.99 |
 
-As a sanity check, our standard PS numbers match the baseline published with DiLiGenT (ball 4.10, cat 8.41, pot1 8.89, bear 8.39, cow 25.60). Using all observations, without shadow removal, we obtain 4.29, 8.45, 9.12, 8.94 and 25.61.
+As a sanity check, our standard PS numbers closely approximate the baseline published with DiLiGenT (ball 4.10, cat 8.41, pot1 8.89, bear 8.39, cow 25.60). Using all observations, without shadow removal, we obtain 4.29, 8.45, 9.12, 8.94 and 25.61. The small gap comes from the grey conversion: we average R, G and B equally, while the benchmark's sample code (`L2_PMS.m`) uses MATLAB's weighted `rgb2gray` (0.299 R + 0.587 G + 0.114 B). With that weighting our least-squares solver gives 4.17, 8.41, 8.89, 8.39 and 25.60, i.e. the published values. We keep the equal average in all experiments; both methods receive the same input.
 
 **Table 2b. Specular-lobe variant on DiLiGenT (96 lights).** Mean angular error [deg]; the best of the three is in bold.
 
@@ -157,7 +157,7 @@ As a sanity check, our standard PS numbers match the baseline published with DiL
 
 ![Failure case, DiLiGenT bear: consensus is worse than standard PS (10.2° vs 7.8°).](../results/figures/diligent_bear_96lights.png){width=85%}
 
-![Ablation on DiLiGenT cat.](../results/figures/ablation_diligent_cat.png){width=100%}
+![Ablation on DiLiGenT cat, 96 lights.](../results/figures/ablation_diligent_cat_96lights.png){width=100%}
 
 # 5. Discussion
 
@@ -184,6 +184,6 @@ Using 50 instead of 96 lights costs about 0.4° on average, consistent with the 
 - [x] **Code:** provided and documented (`README.md`, docstrings, `algorithm.txt`).
 - [x] **Data:** synthetic data generated by the code. DiLiGenT is not shipped because of its size; download and preparation steps are in `data/README-data.txt` and `data/prepare_data.sh`.
 - [x] **Environment:** `requirements.txt` (numpy, scipy, matplotlib, opencv-python-headless).
-- [x] **Run instructions:** a single command, `bash run.sh`, with no file editing needed and relative paths only.
+- [x] **Run instructions:** a single command, `bash run.sh` on macOS/Linux or `run.bat` on Windows (both call `run.py`, which sets up a private `.venv`), with no file editing needed and relative paths only. A run writes to `results/full/` (or `results/quick/` with `--quick`), so the submitted reference results in `results/metrics.csv` and `results/figures/` are never overwritten. A requested real-data experiment (`--exp diligent` or `--exp ablation`) stops with an error if DiLiGenT is missing.
 - [x] **Random seeds:** seed 0 (`--seed`), used for the light directions and the 50-light subset via `numpy.random.default_rng`.
-- [x] **Expected outputs:** Tables 1–4 above, also listed in `README.md` and written to `results/metrics.csv`.
+- [x] **Expected outputs:** Tables 1–4 above, also listed in `README.md` and in the reference file `results/metrics.csv`; a fresh run writes the same numbers to `results/full/metrics.csv`. Runtimes are measured for every method, including standard PS.

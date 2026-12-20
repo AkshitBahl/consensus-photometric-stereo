@@ -12,7 +12,8 @@ DATA
    Steps:
      a. Download DiLiGenT.zip from the page above.
      b. Put it in this folder as data/DiLiGenT.zip.
-     c. Run  bash data/prepare_data.sh  (run.sh does this automatically).
+     c. Nothing else: run.sh / run.bat / run.py unpack it automatically
+        (or run  bash data/prepare_data.sh  yourself).
    Result: data/DiLiGenT/pmsData/<object>PNG/ with 96 16-bit PNG images,
    light_directions.txt, light_intensities.txt, mask.png and Normal_gt.mat.
 
