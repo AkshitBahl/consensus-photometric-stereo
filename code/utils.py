@@ -9,15 +9,18 @@ import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DATA_DIR = os.path.join(ROOT, "data")
-RESULTS_DIR = os.path.join(ROOT, "results")
-FIG_DIR = os.path.join(RESULTS_DIR, "figures")
+RESULTS_DIR = os.path.join(ROOT, "results")       # results/metrics.csv + figures/ = submitted reference
+FIG_DIR = os.path.join(RESULTS_DIR, "figures")    # changed by set_output_dir() for each run
 
 
 def data_file(*parts):
     return os.path.join(DATA_DIR, *parts)
 
 
-def ensure_dirs():
+def set_output_dir(out_dir):
+    """Send this run's figures to <out_dir>/figures (metrics.csv goes to <out_dir>)."""
+    global FIG_DIR
+    FIG_DIR = os.path.join(out_dir, "figures")
     os.makedirs(FIG_DIR, exist_ok=True)
 
 

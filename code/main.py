@@ -5,7 +5,11 @@
   python3 code/main.py --exp specular     # only the specular-lobe spheres (paper Sec. 2.1)
   python3 code/main.py --quick            # small/fast version for a smoke test
 
-Outputs go to results/ (metrics.csv and figures/).
+Outputs go to results/full/ (or results/quick/ with --quick), each with
+metrics.csv and figures/. The submitted reference results in results/metrics.csv
+and results/figures/ are never overwritten unless you pass --out-dir results.
+Real-data experiments (--exp diligent / ablation) stop with an error if the
+DiLiGenT dataset is missing.
 """
 import argparse
 import csv
@@ -35,6 +39,13 @@ ABLATIONS = {  # paper Fig. 11
     "only visibility": dict(lam1=0.0, lam3=0.0),
     "only isotropy": dict(lam1=0.0, lam2=0.0),
 }
+
+
+def timed(fn, *args, **kwargs):
+    """Run fn and also return its wall-clock time in seconds."""
+    t0 = time.perf_counter()
+    out = fn(*args, **kwargs)
+    return out, time.perf_counter() - t0
 
 
 def stats(err):
@@ -73,15 +84,13 @@ def run_synthetic(args, rows):
         tag = "{" + ",".join(st) + "}"
         I = syn.render(N, L, linear=st[0] == "Y", lambertian=st[1] == "Y", ambient=st[2] == "Y")
         valid = valid_observations(I)
-        t0 = time.time()
-        n_ours = consensus_ps(I, L, valid, workers=args.workers)
-        t_ours = time.time() - t0
-        n_std = standard_ps(I, L, valid)
+        n_ours, t_ours = timed(consensus_ps, I, L, valid, workers=args.workers)
+        n_std, t_std = timed(standard_ps, I, L, valid)
         e_ours, e_std = utils.angular_error_deg(n_ours, N), utils.angular_error_deg(n_std, N)
-        for meth, e, t in [("consensus", e_ours, t_ours), ("standard PS", e_std, 0.0)]:
+        for meth, e, t in [("consensus", e_ours, t_ours), ("standard PS", e_std, t_std)]:
             m, md = stats(e)
             rows.append(dict(experiment="synthetic", scene=tag, method=meth, n_lights=len(L),
-                             mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=round(t, 1)))
+                             mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=round(t, 3)))
         print(f"  {tag}  consensus {stats(e_ours)[0]:.3f}/{stats(e_ours)[1]:.3f}  "
               f"standard {stats(e_std)[0]:.3f}/{stats(e_std)[1]:.3f}  ({t_ours:.1f}s)")
         save_maps(os.path.join(utils.FIG_DIR, f"synthetic_{''.join(st)}.png"),
@@ -111,21 +120,18 @@ def run_specular(args, rows):
         tag = "{" + ",".join(st) + "}"
         I = syn.render_specular(N, L, linear=st[0] == "Y", ambient=st[1] == "Y")
         valid = valid_observations(I)
-        t0 = time.time()
-        n_spec = consensus_ps(I, L, valid, params=SPECULAR_PARAMS, workers=args.workers)
-        t_spec = time.time() - t0
-        n_diff = consensus_ps(I, L, valid, workers=args.workers)
-        n_std = standard_ps(I, L, valid)
-        res = [("consensus, specular (h)", n_spec, t_spec), ("consensus, diffuse (l)", n_diff, ""),
-               ("standard PS", n_std, "")]
+        n_spec, t_spec = timed(consensus_ps, I, L, valid, params=SPECULAR_PARAMS, workers=args.workers)
+        n_diff, t_diff = timed(consensus_ps, I, L, valid, workers=args.workers)
+        n_std, t_std = timed(standard_ps, I, L, valid)
+        res = [("consensus, specular (h)", n_spec, t_spec), ("consensus, diffuse (l)", n_diff, t_diff),
+               ("standard PS", n_std, t_std)]
         msg = []
         for meth, n, t in res:
             e = utils.angular_error_deg(n, N)
             for region, sel in [("tilt<30", central), ("whole sphere", np.ones_like(central))]:
                 m, md = stats(e[sel])
                 rows.append(dict(experiment="specular", scene=f"{tag} {region}", method=meth, n_lights=len(L),
-                                 mean_deg=round(m, 3), median_deg=round(md, 3),
-                                 runtime_s=round(t, 1) if t != "" else ""))
+                                 mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=round(t, 3)))
             msg.append(f"{meth} {stats(e[central])[0]:.2f}/{stats(e)[0]:.2f}")
         print(f"  {tag}  (mean tilt<30 / whole)  " + "  ".join(msg))
         save_maps(os.path.join(utils.FIG_DIR, f"specular_{''.join(st)}.png"),
@@ -142,15 +148,15 @@ def run_ablation_synthetic(args, rows):
     print("[ablation] synthetic {N,N,Y}")
     res = []
     for name, p in ABLATIONS.items():
-        n = consensus_ps(I, L, valid, params=p, workers=args.workers)
+        n, t = timed(consensus_ps, I, L, valid, params=p, workers=args.workers)
         e = utils.angular_error_deg(n, N)
         m, md = stats(e)
         rows.append(dict(experiment="ablation", scene="synthetic {N,N,Y}", method=name, n_lights=len(L),
-                         mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=""))
+                         mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=round(t, 3)))
         print(f"  {name:18s} {m:.3f}/{md:.3f}")
         res.append((name, n, e))
     save_maps(os.path.join(utils.FIG_DIR, "ablation_synthetic.png"),
-              "Effect of each constraint (synthetic {N,N,Y})", mask, N, res)
+              f"Effect of each constraint (synthetic {{N,N,Y}}, {len(L)} lights)", mask, N, res)
 
 
 def diligent_dir():
@@ -186,27 +192,23 @@ def run_diligent_once(args, rows, root, nl, ablation_obj):
         d = utils.load_diligent(path, downsample=args.downsample, light_ids=light_ids)
         I, L, N, mask = d["I"], d["L"], d["N_gt"], d["mask"]
         valid = valid_observations(I, d["sat"])
-        t0 = time.time()
-        n_ours = consensus_ps(I, L, valid, workers=args.workers)
-        t_ours = time.time() - t0
-        n_std = standard_ps(I, L, valid)
+        n_ours, t_ours = timed(consensus_ps, I, L, valid, workers=args.workers)
+        n_std, t_std = timed(standard_ps, I, L, valid)
         e_ours, e_std = utils.angular_error_deg(n_ours, N), utils.angular_error_deg(n_std, N)
         name = obj.replace("PNG", "")
         tag = f"{name}_{len(L)}lights"
-        methods = [("consensus", e_ours, t_ours), ("standard PS", e_std, 0.0)]
+        methods = [("consensus", e_ours, t_ours), ("standard PS", e_std, t_std)]
         maps = [("consensus", n_ours, e_ours), ("standard PS", n_std, e_std)]
         if args.exp in ("all", "diligent") and len(L) == 96:
             # Specular-lobe variant (Sec. 2.1) on the same input, all 96 lights only.
-            t0 = time.time()
-            n_spec = consensus_ps(I, L, valid, params=SPECULAR_PARAMS, workers=args.workers)
-            t_spec = time.time() - t0
+            n_spec, t_spec = timed(consensus_ps, I, L, valid, params=SPECULAR_PARAMS, workers=args.workers)
             e_spec = utils.angular_error_deg(n_spec, N)
             methods.append(("consensus (specular)", e_spec, t_spec))
             maps.insert(1, ("consensus (specular)", n_spec, e_spec))
         for meth, e, t in methods:
             m, md = stats(e)
             rows.append(dict(experiment="diligent", scene=name, method=meth, n_lights=len(L),
-                             mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=round(t, 1)))
+                             mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=round(t, 3)))
         print(f"[diligent {len(L)} lights] {name:8s} {len(N)} px  "
               + "  ".join(f"{m} {stats(e)[0]:.2f}/{stats(e)[1]:.2f}" for m, e, _ in methods) + f"  ({t_ours:.0f}s)")
         save_maps(os.path.join(utils.FIG_DIR, f"diligent_{tag}.png"), f"DiLiGenT {name}, {len(L)} lights", mask, N, maps)
@@ -214,15 +216,18 @@ def run_diligent_once(args, rows, root, nl, ablation_obj):
         if args.exp in ("all", "ablation") and obj == ablation_obj:
             res = []
             for an, p in ABLATIONS.items():
-                n = n_ours if an == "all three" else consensus_ps(I, L, valid, params=p, workers=args.workers)
+                if an == "all three":
+                    n, t = n_ours, t_ours
+                else:
+                    n, t = timed(consensus_ps, I, L, valid, params=p, workers=args.workers)
                 e = utils.angular_error_deg(n, N)
                 m, md = stats(e)
                 rows.append(dict(experiment="ablation", scene=f"diligent {name}", method=an, n_lights=len(L),
-                                 mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=""))
+                                 mean_deg=round(m, 3), median_deg=round(md, 3), runtime_s=round(t, 3)))
                 print(f"  ablation {an:18s} {m:.2f}/{md:.2f}")
                 res.append((an, n, e))
-            save_maps(os.path.join(utils.FIG_DIR, f"ablation_diligent_{name}.png"),
-                      f"Effect of each constraint (DiLiGenT {name})", mask, N, res)
+            save_maps(os.path.join(utils.FIG_DIR, f"ablation_diligent_{tag}.png"),
+                      f"Effect of each constraint (DiLiGenT {name}, {len(L)} lights)", mask, N, res)
 
 
 def main():
@@ -237,14 +242,22 @@ def main():
     ap.add_argument("--downsample", type=int, default=1, help="DiLiGenT image downsampling factor")
     ap.add_argument("--objects", default="", help="comma list of DiLiGenT objects, e.g. ballPNG,catPNG")
     ap.add_argument("--quick", action="store_true", help="small sizes for a fast smoke test")
-    ap.add_argument("--out", default=os.path.join(utils.RESULTS_DIR, "metrics.csv"))
+    ap.add_argument("--out-dir", default=None,
+                    help="where metrics.csv and figures/ go (default: results/full, or results/quick with --quick; "
+                         "the submitted reference results in results/ are only replaced with --out-dir results)")
     args = ap.parse_args()
     if args.quick:
         args.sphere_size, args.downsample, args.diligent_lights = 48, 8, "96"
     args.workers = args.workers or os.cpu_count()
+    out_dir = args.out_dir or os.path.join(utils.RESULTS_DIR, "quick" if args.quick else "full")
+
+    # A real-data experiment that was asked for explicitly must not silently produce nothing.
+    if args.exp in ("diligent", "ablation") and diligent_dir() is None:
+        sys.exit(f"ERROR: --exp {args.exp} needs DiLiGenT in data/DiLiGenT/pmsData/ "
+                 "(see data/README-data.txt). Nothing was run or written.")
 
     utils.set_seed(args.seed)
-    utils.ensure_dirs()
+    utils.set_output_dir(out_dir)
     rows = []
     t0 = time.time()
     if args.exp in ("all", "synthetic"):
@@ -256,11 +269,15 @@ def main():
     if args.exp in ("all", "diligent", "ablation"):
         run_diligent(args, rows)
 
-    with open(args.out, "w", newline="") as f:
+    out_csv = os.path.join(out_dir, "metrics.csv")
+    with open(out_csv, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["experiment", "scene", "method", "n_lights",
                                           "mean_deg", "median_deg", "runtime_s"])
         w.writeheader(); w.writerows(rows)
-    print(f"wrote {args.out}  (total {time.time() - t0:.0f}s)")
+    print(f"wrote {out_csv} ({len(rows)} rows) and {utils.FIG_DIR}  (total {time.time() - t0:.0f}s)")
+    if args.exp == "all" and diligent_dir() is None:
+        print("WARNING: DiLiGenT was not found, so only the synthetic experiments ran. "
+              "See data/README-data.txt to add the real data.")
 
 
 if __name__ == "__main__":

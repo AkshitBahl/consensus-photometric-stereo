@@ -1,3 +1,6 @@
 __pycache__/
 data/DiLiGenT/
 data/DiLiGenT.zip
+results/full/
+results/quick/
+.venv/
