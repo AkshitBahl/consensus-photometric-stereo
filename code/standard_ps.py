@@ -9,10 +9,19 @@ import numpy as np
 
 def standard_ps(I, L, valid):
     """I: (P,F) intensities, L: (F,3) lights, valid: (P,F) bool. Returns (P,3) unit normals."""
-    W = valid.astype(np.float64)
-    A = np.einsum("pf,fi,fj->pij", W, L, L)          # sum_f w l l^T
-    b = np.einsum("pf,pf,fi->pi", W, I, L)           # sum_f w o l
-    A += 1e-9 * np.eye(3)[None]
-    g = np.linalg.solve(A, b[..., None])[..., 0]
-    n = g / np.linalg.norm(g, axis=1, keepdims=True).clip(1e-12)
-    return n
+    normals = np.zeros((len(I), 3))
+
+    # one pixel at a time
+    for p in range(len(I)):
+
+        # keep only this pixel's usable photos (no shadows, no burnt-out values)
+        v = valid[p]
+
+        # least squares: find g with L[v] @ g as close as possible to the brightness values.
+        # g = albedo * normal, so its direction is the normal and its length is the albedo.
+        g = np.linalg.lstsq(L[v], I[p, v], rcond=None)[0]
+
+        # rescale to length 1 to get the normal (max(...) avoids dividing by 0)
+        normals[p] = g / max(np.linalg.norm(g), 1e-12)
+
+    return normals

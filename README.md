@@ -59,25 +59,24 @@ Unzip the archive anywhere. Open a terminal **inside** the `consensus-photometri
   | Windows, PowerShell | `py -m venv .venv` then `.venv\Scripts\Activate.ps1` then `.\run.bat` |
 
   Inside an active environment, `run.py` uses it and does not make a new one. `--no-venv` installs into the current Python instead.
-- **The real-photo experiments were skipped**: check step 3. If you asked for a real-data experiment directly (`--exp diligent` or `--exp ablation`) without the dataset, the run stops with an error and writes nothing, on purpose.
+- **The real-photo experiments were skipped**: check step 3. Without DiLiGenT, only the synthetic experiments run and a warning is printed at the end.
 
 All paths are relative to the project folder, so nothing has to be edited in the code.
 
 ### Where results go
-`results/metrics.csv` and `results/figures/` hold our **submitted reference results**. A run never overwrites them: the full run writes to `results/full/` and the quick run to `results/quick/` (each with its own `metrics.csv` and `figures/`), so you can compare a fresh run with the reference (all columns except the last one, `runtime_s`, which depends on the machine). Use `--out-dir results` only if you really want to replace the reference.
+`results/metrics.csv` and `results/figures/` hold our **submitted reference results**. A run never overwrites them: the full run writes to `results/full/` and the quick run to `results/quick/` (each with its own `metrics.csv` and `figures/`), so you can compare a fresh run with the reference (all columns except the last one, `runtime_s`, which depends on the machine). To replace the reference, copy `results/full/metrics.csv` and `results/full/figures/` over it by hand.
 
-Useful options of `code/main.py`:
+### Settings
+`code/main.py` has one option, `--quick` (smaller spheres, every 8th DiLiGenT pixel, only ball, bear and cat, 96 lights only; about 1 minute). Everything else is fixed at the top of `code/main.py`:
 
-| option | default | meaning |
+| setting | value | meaning |
 |---|---|---|
-| `--exp` | `all` | `synthetic`, `specular`, `diligent`, `ablation` or `all` |
-| `--out-dir` | `results/full` | where `metrics.csv` and `figures/` go (`results/quick` with `--quick`) |
-| `--seed` | `0` | seed for the light directions and the 50-light subset |
-| `--nlights` | `50` | lights in the simulation |
-| `--diligent-lights` | `96,50` | DiLiGenT runs: all 96 lights, then a random subset of 50 |
-| `--downsample` | `1` | keep every k-th DiLiGenT pixel |
-| `--objects` | all 10 | e.g. `ballPNG,catPNG` |
-| `--workers` | all cores | parallel processes |
+| `SEED` | `0` | seed for the light directions and the 50-light subset |
+| `N_LIGHTS` | `50` | lights in the simulation (paper: about 50) |
+| `DILIGENT_LIGHTS` | `[96, 50]` | DiLiGenT runs: all 96 lights, then a random subset of 50 |
+| `ABLATION_OBJECT` | `catPNG` | real object used for the rule test |
+
+The method uses all CPU cores.
 
 ## Layout
 
@@ -128,4 +127,4 @@ Angular error in degrees (mean / median). A fresh run should reproduce these to 
 
 ## Hardware and runtime
 
-Cloud VM with an Intel Xeon @ 2.30 GHz (4 vCPU), 15 GB RAM and no GPU; Python 3.13. The full `run.sh` takes about 12 minutes. One DiLiGenT object at full resolution with 96 lights takes 8–30 s. For comparison, the paper reports 592 s for a 480×490 image on one core.
+Cloud VM with an Intel Xeon @ 2.30 GHz (4 vCPU), 15 GB RAM and no GPU; Python 3.13. The full `run.sh` takes about 12 to 15 minutes. One DiLiGenT object at full resolution with 96 lights takes 8–30 s. For comparison, the paper reports 592 s for a 480×490 image on one core.

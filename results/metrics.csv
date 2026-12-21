@@ -1,99 +1,99 @@
 experiment,scene,method,n_lights,mean_deg,median_deg,runtime_s
-synthetic,"{Y,Y,N}",consensus,50,0.567,0.45,7.138
-synthetic,"{Y,Y,N}",standard PS,50,0.0,0.0,0.015
-synthetic,"{Y,N,N}",consensus,50,0.526,0.424,7.372
-synthetic,"{Y,N,N}",standard PS,50,7.524,7.739,0.015
-synthetic,"{N,Y,N}",consensus,50,0.538,0.433,7.065
-synthetic,"{N,Y,N}",standard PS,50,4.714,4.964,0.015
-synthetic,"{N,N,N}",consensus,50,0.506,0.406,7.123
-synthetic,"{N,N,N}",standard PS,50,11.671,12.157,0.015
-synthetic,"{Y,Y,Y}",consensus,50,0.557,0.443,7.276
-synthetic,"{Y,Y,Y}",standard PS,50,4.603,4.996,0.015
-synthetic,"{Y,N,Y}",consensus,50,0.514,0.415,7.434
-synthetic,"{Y,N,Y}",standard PS,50,11.037,11.733,0.015
-synthetic,"{N,Y,Y}",consensus,50,0.534,0.427,7.285
-synthetic,"{N,Y,Y}",standard PS,50,9.662,10.479,0.014
-synthetic,"{N,N,Y}",consensus,50,0.491,0.394,7.268
-synthetic,"{N,N,Y}",standard PS,50,15.327,16.55,0.015
-specular,"{Y,N} tilt<30","consensus, specular (h)",50,1.217,0.829,5.842
-specular,"{Y,N} whole sphere","consensus, specular (h)",50,16.454,5.529,5.842
-specular,"{Y,N} tilt<30","consensus, diffuse (l)",50,18.486,19.574,6.179
-specular,"{Y,N} whole sphere","consensus, diffuse (l)",50,34.687,30.798,6.179
-specular,"{Y,N} tilt<30",standard PS,50,32.795,34.97,0.014
-specular,"{Y,N} whole sphere",standard PS,50,64.836,71.046,0.014
-specular,"{N,N} tilt<30","consensus, specular (h)",50,1.033,0.694,6.148
-specular,"{N,N} whole sphere","consensus, specular (h)",50,13.465,4.578,6.148
-specular,"{N,N} tilt<30","consensus, diffuse (l)",50,18.007,19.081,6.173
-specular,"{N,N} whole sphere","consensus, diffuse (l)",50,32.597,29.85,6.173
-specular,"{N,N} tilt<30",standard PS,50,30.924,32.563,0.015
-specular,"{N,N} whole sphere",standard PS,50,61.564,67.009,0.015
-specular,"{Y,Y} tilt<30","consensus, specular (h)",50,1.218,0.818,5.844
-specular,"{Y,Y} whole sphere","consensus, specular (h)",50,16.404,5.547,5.844
-specular,"{Y,Y} tilt<30","consensus, diffuse (l)",50,18.468,19.559,5.917
-specular,"{Y,Y} whole sphere","consensus, diffuse (l)",50,34.457,30.775,5.917
-specular,"{Y,Y} tilt<30",standard PS,50,27.451,28.67,0.014
-specular,"{Y,Y} whole sphere",standard PS,50,54.02,56.242,0.014
-specular,"{N,Y} tilt<30","consensus, specular (h)",50,1.168,0.791,5.779
-specular,"{N,Y} whole sphere","consensus, specular (h)",50,15.727,5.355,5.779
-specular,"{N,Y} tilt<30","consensus, diffuse (l)",50,18.35,19.41,6.02
-specular,"{N,Y} whole sphere","consensus, diffuse (l)",50,33.811,30.539,6.02
-specular,"{N,Y} tilt<30",standard PS,50,24.536,25.479,0.015
-specular,"{N,Y} whole sphere",standard PS,50,48.964,49.761,0.015
-ablation,"synthetic {N,N,Y}",all three,50,0.491,0.394,7.283
-ablation,"synthetic {N,N,Y}",only monotonicity,50,0.864,0.665,7.199
-ablation,"synthetic {N,N,Y}",only visibility,50,11.354,10.701,2.382
-ablation,"synthetic {N,N,Y}",only isotropy,50,1.555,0.375,1.674
-diligent,ball,consensus,96,2.933,2.276,7.806
-diligent,ball,standard PS,96,3.202,2.159,0.031
-diligent,ball,consensus (specular),96,4.395,3.271,8.665
-diligent,bear,consensus,96,10.227,8.262,19.546
-diligent,bear,standard PS,96,7.811,5.895,0.086
-diligent,bear,consensus (specular),96,12.192,11.281,17.26
-diligent,buddha,consensus,96,11.928,7.871,20.372
-diligent,buddha,standard PS,96,13.774,10.259,0.091
-diligent,buddha,consensus (specular),96,12.596,8.986,20.778
-diligent,cat,consensus,96,7.322,5.359,20.126
-diligent,cat,standard PS,96,7.926,6.307,0.092
-diligent,cat,consensus (specular),96,8.186,5.938,19.888
-ablation,diligent cat,all three,96,7.322,5.359,20.126
-ablation,diligent cat,only monotonicity,96,6.901,5.544,15.154
-ablation,diligent cat,only visibility,96,16.003,12.703,3.591
-ablation,diligent cat,only isotropy,96,12.368,4.928,5.246
-diligent,cow,consensus,96,12.351,11.216,13.535
-diligent,cow,standard PS,96,26.295,27.068,0.055
-diligent,cow,consensus (specular),96,11.122,8.594,12.976
-diligent,goblet,consensus,96,12.246,8.768,12.85
-diligent,goblet,standard PS,96,17.869,15.383,0.053
-diligent,goblet,consensus (specular),96,13.196,9.345,12.068
-diligent,harvest,consensus,96,19.775,13.41,26.807
-diligent,harvest,standard PS,96,30.527,23.944,0.117
-diligent,harvest,consensus (specular),96,19.843,13.535,25.367
-diligent,pot1,consensus,96,8.687,6.044,28.051
-diligent,pot1,standard PS,96,8.505,6.564,0.112
-diligent,pot1,consensus (specular),96,9.414,6.248,27.161
-diligent,pot2,consensus,96,12.355,9.806,14.843
-diligent,pot2,standard PS,96,14.926,11.779,0.07
-diligent,pot2,consensus (specular),96,12.347,9.117,15.022
-diligent,reading,consensus,96,15.907,10.525,13.315
-diligent,reading,standard PS,96,19.61,11.187,0.055
-diligent,reading,consensus (specular),96,17.128,11.196,12.873
-diligent,ball,consensus,50,3.337,2.465,6.707
-diligent,ball,standard PS,50,3.127,2.168,0.04
-diligent,bear,consensus,50,11.974,10.262,14.477
-diligent,bear,standard PS,50,7.804,5.896,0.112
-diligent,buddha,consensus,50,12.16,8.126,16.729
-diligent,buddha,standard PS,50,13.689,10.232,0.115
-diligent,cat,consensus,50,7.681,5.667,16.749
-diligent,cat,standard PS,50,7.929,6.302,0.115
-diligent,cow,consensus,50,12.421,11.244,10.625
-diligent,cow,standard PS,50,26.31,26.913,0.069
-diligent,goblet,consensus,50,12.587,9.028,10.419
-diligent,goblet,standard PS,50,18.0,15.488,0.07
-diligent,harvest,consensus,50,19.873,13.601,21.397
-diligent,harvest,standard PS,50,30.644,23.97,0.15
-diligent,pot1,consensus,50,8.967,6.223,23.009
-diligent,pot1,standard PS,50,8.543,6.553,0.148
-diligent,pot2,consensus,50,12.454,9.801,12.098
-diligent,pot2,standard PS,50,14.914,11.642,0.092
-diligent,reading,consensus,50,15.977,10.59,10.427
-diligent,reading,standard PS,50,18.955,10.927,0.071
+synthetic,"{Y,Y,N}",consensus,50,0.567,0.45,8.758
+synthetic,"{Y,Y,N}",standard PS,50,0.0,0.0,0.282
+synthetic,"{Y,N,N}",consensus,50,0.526,0.424,9.389
+synthetic,"{Y,N,N}",standard PS,50,7.524,7.739,0.24
+synthetic,"{N,Y,N}",consensus,50,0.538,0.433,8.841
+synthetic,"{N,Y,N}",standard PS,50,4.714,4.964,0.232
+synthetic,"{N,N,N}",consensus,50,0.506,0.406,8.932
+synthetic,"{N,N,N}",standard PS,50,11.671,12.157,0.256
+synthetic,"{Y,Y,Y}",consensus,50,0.557,0.443,9.079
+synthetic,"{Y,Y,Y}",standard PS,50,4.603,4.996,0.266
+synthetic,"{Y,N,Y}",consensus,50,0.514,0.415,9.277
+synthetic,"{Y,N,Y}",standard PS,50,11.037,11.733,0.246
+synthetic,"{N,Y,Y}",consensus,50,0.534,0.427,9.555
+synthetic,"{N,Y,Y}",standard PS,50,9.662,10.479,0.259
+synthetic,"{N,N,Y}",consensus,50,0.491,0.394,9.861
+synthetic,"{N,N,Y}",standard PS,50,15.327,16.55,0.262
+specular,"{Y,N} tilt<30","consensus, specular (h)",50,1.217,0.829,7.579
+specular,"{Y,N} whole sphere","consensus, specular (h)",50,16.454,5.529,7.579
+specular,"{Y,N} tilt<30","consensus, diffuse (l)",50,18.486,19.574,8.017
+specular,"{Y,N} whole sphere","consensus, diffuse (l)",50,34.687,30.798,8.017
+specular,"{Y,N} tilt<30",standard PS,50,32.795,34.97,0.233
+specular,"{Y,N} whole sphere",standard PS,50,64.836,71.046,0.233
+specular,"{N,N} tilt<30","consensus, specular (h)",50,1.033,0.694,7.776
+specular,"{N,N} whole sphere","consensus, specular (h)",50,13.465,4.578,7.776
+specular,"{N,N} tilt<30","consensus, diffuse (l)",50,18.007,19.081,8.158
+specular,"{N,N} whole sphere","consensus, diffuse (l)",50,32.597,29.85,8.158
+specular,"{N,N} tilt<30",standard PS,50,30.924,32.563,0.247
+specular,"{N,N} whole sphere",standard PS,50,61.564,67.009,0.247
+specular,"{Y,Y} tilt<30","consensus, specular (h)",50,1.218,0.818,7.065
+specular,"{Y,Y} whole sphere","consensus, specular (h)",50,16.404,5.547,7.065
+specular,"{Y,Y} tilt<30","consensus, diffuse (l)",50,18.468,19.559,7.541
+specular,"{Y,Y} whole sphere","consensus, diffuse (l)",50,34.457,30.775,7.541
+specular,"{Y,Y} tilt<30",standard PS,50,27.451,28.67,0.23
+specular,"{Y,Y} whole sphere",standard PS,50,54.02,56.242,0.23
+specular,"{N,Y} tilt<30","consensus, specular (h)",50,1.168,0.791,7.549
+specular,"{N,Y} whole sphere","consensus, specular (h)",50,15.727,5.355,7.549
+specular,"{N,Y} tilt<30","consensus, diffuse (l)",50,18.35,19.41,7.552
+specular,"{N,Y} whole sphere","consensus, diffuse (l)",50,33.811,30.539,7.552
+specular,"{N,Y} tilt<30",standard PS,50,24.536,25.479,0.225
+specular,"{N,Y} whole sphere",standard PS,50,48.964,49.761,0.225
+ablation,"synthetic {N,N,Y}",all three,50,0.491,0.394,10.37
+ablation,"synthetic {N,N,Y}",only monotonicity,50,0.864,0.665,9.518
+ablation,"synthetic {N,N,Y}",only visibility,50,11.354,10.701,2.844
+ablation,"synthetic {N,N,Y}",only isotropy,50,1.555,0.375,2.092
+diligent,ball,consensus,96,2.933,2.276,10.263
+diligent,ball,standard PS,96,3.202,2.159,0.357
+diligent,ball,consensus (specular),96,4.395,3.271,10.712
+diligent,bear,consensus,96,10.227,8.262,26.674
+diligent,bear,standard PS,96,7.811,5.895,0.846
+diligent,bear,consensus (specular),96,12.192,11.281,21.782
+diligent,buddha,consensus,96,11.928,7.871,25.775
+diligent,buddha,standard PS,96,13.774,10.259,1.007
+diligent,buddha,consensus (specular),96,12.596,8.986,26.728
+diligent,cat,consensus,96,7.322,5.359,26.855
+diligent,cat,standard PS,96,7.926,6.307,1.056
+diligent,cat,consensus (specular),96,8.186,5.938,26.451
+ablation,diligent cat,all three,96,7.322,5.359,26.855
+ablation,diligent cat,only monotonicity,96,6.901,5.544,19.763
+ablation,diligent cat,only visibility,96,16.003,12.703,4.55
+ablation,diligent cat,only isotropy,96,12.368,4.928,6.664
+diligent,cow,consensus,96,12.351,11.216,16.383
+diligent,cow,standard PS,96,26.295,27.068,0.577
+diligent,cow,consensus (specular),96,11.122,8.594,16.914
+diligent,goblet,consensus,96,12.246,8.768,15.739
+diligent,goblet,standard PS,96,17.869,15.383,0.594
+diligent,goblet,consensus (specular),96,13.196,9.345,16.013
+diligent,harvest,consensus,96,19.775,13.41,36.709
+diligent,harvest,standard PS,96,30.527,23.944,1.116
+diligent,harvest,consensus (specular),96,19.843,13.535,33.582
+diligent,pot1,consensus,96,8.687,6.044,44.339
+diligent,pot1,standard PS,96,8.505,6.564,1.266
+diligent,pot1,consensus (specular),96,9.414,6.248,38.086
+diligent,pot2,consensus,96,12.355,9.806,20.051
+diligent,pot2,standard PS,96,14.926,11.779,0.811
+diligent,pot2,consensus (specular),96,12.347,9.117,21.896
+diligent,reading,consensus,96,15.907,10.525,20.613
+diligent,reading,standard PS,96,19.61,11.187,0.674
+diligent,reading,consensus (specular),96,17.128,11.196,18.686
+diligent,ball,consensus,50,3.337,2.465,10.582
+diligent,ball,standard PS,50,3.127,2.168,0.324
+diligent,bear,consensus,50,11.974,10.262,18.89
+diligent,bear,standard PS,50,7.804,5.896,0.865
+diligent,buddha,consensus,50,12.16,8.126,22.13
+diligent,buddha,standard PS,50,13.689,10.232,0.734
+diligent,cat,consensus,50,7.681,5.667,22.464
+diligent,cat,standard PS,50,7.929,6.302,0.906
+diligent,cow,consensus,50,12.421,11.244,13.424
+diligent,cow,standard PS,50,26.31,26.913,0.571
+diligent,goblet,consensus,50,12.587,9.028,13.521
+diligent,goblet,standard PS,50,18.0,15.488,0.592
+diligent,harvest,consensus,50,19.873,13.601,27.898
+diligent,harvest,standard PS,50,30.644,23.97,1.191
+diligent,pot1,consensus,50,8.967,6.223,29.691
+diligent,pot1,standard PS,50,8.543,6.553,1.199
+diligent,pot2,consensus,50,12.454,9.801,15.742
+diligent,pot2,standard PS,50,14.914,11.642,0.738
+diligent,reading,consensus,50,15.977,10.59,13.257
+diligent,reading,standard PS,50,18.955,10.927,0.598

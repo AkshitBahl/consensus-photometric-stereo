@@ -1,15 +1,12 @@
 """Run all experiments of the reproduction.
 
-  python3 code/main.py                    # everything (synthetic + DiLiGenT + ablation)
-  python3 code/main.py --exp synthetic    # only the simulation table (paper Fig. 6)
-  python3 code/main.py --exp specular     # only the specular-lobe spheres (paper Sec. 2.1)
-  python3 code/main.py --quick            # small/fast version for a smoke test
+  python3 code/main.py            # everything (synthetic + specular + ablation + DiLiGenT)
+  python3 code/main.py --quick    # small/fast version for a smoke test (about 1 minute)
 
 Outputs go to results/full/ (or results/quick/ with --quick), each with
 metrics.csv and figures/. The submitted reference results in results/metrics.csv
-and results/figures/ are never overwritten unless you pass --out-dir results.
-Real-data experiments (--exp diligent / ablation) stop with an error if the
-DiLiGenT dataset is missing.
+and results/figures/ are never overwritten. If DiLiGenT is missing, only the
+synthetic experiments run and a warning is printed.
 """
 
 # adding imports
@@ -17,7 +14,7 @@ DiLiGenT dataset is missing.
 import argparse # reads command options
 import csv # writes result table metrics.csv
 import os # handles file paths
-import sys # can stop the program if DiLiGenT is missing
+import sys # lets Python find the other files in code/
 import time # measures runtime
 
 import numpy as np #does fast math on big list of numbers
@@ -40,6 +37,12 @@ import utils  # loads data, measures angular error, saves figures, etc.
 # the 10 DiLiGenT objects (our choice of real data: the paper used its own scenes, DiLiGenT came out in 2016)
 DILIGENT_OBJECTS = ["ballPNG", "bearPNG", "buddhaPNG", "catPNG", "cowPNG",
                     "gobletPNG", "harvestPNG", "pot1PNG", "pot2PNG", "readingPNG"]
+
+# fixed settings of every run (the course asks for fixed seeds)
+SEED = 0                    # seed for the light directions and the 50-light subset
+N_LIGHTS = 50               # lights in the simulation (paper: about 50)
+DILIGENT_LIGHTS = [96, 50]  # DiLiGenT: all 96 lights, then a random subset of 50 (paper used about 50)
+ABLATION_OBJECT = "catPNG"  # the real object used for the rule test
 
 
 
@@ -117,13 +120,13 @@ def save_maps(path, title, mask, n_gt, results):
 
 
 # the three experiments on computer-made spheres.
-def run_synthetic(args, rows):
+def run_synthetic(rows, size):
 
     #make images of spheres with random lights, and run both the consensus method and the standard photometric stereo method on them, measuring the angular error of the normals they produce
-    rng = np.random.default_rng(args.seed)
-    N, mask = syn.sphere_normals(args.sphere_size)
-    L = syn.random_lights(args.nlights, rng)
-    print(f"[synthetic] sphere {args.sphere_size}px ({len(N)} normals), {len(L)} lights")
+    rng = np.random.default_rng(SEED)
+    N, mask = syn.sphere_normals(size)
+    L = syn.random_lights(N_LIGHTS, rng)
+    print(f"[synthetic] sphere {size}px ({len(N)} normals), {len(L)} lights")
 
     # for each setting of linear/non-linear response, Lambertian/non-Lambertian, and ambient/no ambient, render the sphere and run both methods
     for st in syn.SETTINGS:
@@ -136,7 +139,7 @@ def run_synthetic(args, rows):
         valid = valid_observations(I)
 
         # run the consensus method
-        n_ours, t_ours = timed(consensus_ps, I, L, valid, workers=args.workers)
+        n_ours, t_ours = timed(consensus_ps, I, L, valid)
 
         # run the standard photometric stereo method
         n_std, t_std = timed(standard_ps, I, L, valid)
@@ -172,19 +175,19 @@ def run_synthetic(args, rows):
 
 
 # the shiny spheres experiment, which uses a Cook-Torrance specular lobe to simulate metal-like reflections
-def run_specular(args, rows):
+def run_specular(rows, size):
     """Specular-only (metal-like) spheres, paper Sec. 2.1. The paper shows only a
     qualitative result (Fig. 12, clip scene), we measure it on simulated spheres."""
 
 
-    rng = np.random.default_rng(args.seed)
-    N, mask = syn.sphere_normals(args.sphere_size)
+    rng = np.random.default_rng(SEED)
+    N, mask = syn.sphere_normals(size)
 
 
     # Highlights only appear where n is close to h, and h lies halfway between l and v,
     # so we spread the lights over the whole camera-facing hemisphere.
 
-    L = syn.random_lights(args.nlights, rng, max_polar_deg=90.0)
+    L = syn.random_lights(N_LIGHTS, rng, max_polar_deg=90.0)
 
     # how much each true normal leans away from the camera
     tilt = np.degrees(np.arccos(np.clip(N[:, 2], -1, 1)))
@@ -194,15 +197,15 @@ def run_specular(args, rows):
     central = tilt < 30.0
 
     # for each of the 4 settings {linear camera, room light}, it renders a metal-like sphere and drops shadows.
-    print(f"[specular] sphere {args.sphere_size}px, {len(L)} lights, Cook-Torrance lobe (m={syn.M_SPEC})")
+    print(f"[specular] sphere {size}px, {len(L)} lights, Cook-Torrance lobe (m={syn.M_SPEC})")
     for st in syn.SPEC_SETTINGS:
         tag = "{" + ",".join(st) + "}"
         I = syn.render_specular(N, L, linear=st[0] == "Y", ambient=st[1] == "Y")
         valid = valid_observations(I)
 
         # runs three methods on the same photos: the shiny version (SPECULAR_PARAMS), the normal version, and standard PS.
-        n_spec, t_spec = timed(consensus_ps, I, L, valid, params=SPECULAR_PARAMS, workers=args.workers)
-        n_diff, t_diff = timed(consensus_ps, I, L, valid, workers=args.workers)
+        n_spec, t_spec = timed(consensus_ps, I, L, valid, params=SPECULAR_PARAMS)
+        n_diff, t_diff = timed(consensus_ps, I, L, valid)
         n_std, t_std = timed(standard_ps, I, L, valid)
 
 
@@ -230,13 +233,13 @@ def run_specular(args, rows):
 
 
 # the rule test
-def run_ablation_synthetic(args, rows):
+def run_ablation_synthetic(rows, size):
 
     # renders one hard sphere: non-linear camera, non-Lambertian surface, with room light ({N,N,Y})
 
-    rng = np.random.default_rng(args.seed)
-    N, mask = syn.sphere_normals(args.sphere_size)
-    L = syn.random_lights(args.nlights, rng)
+    rng = np.random.default_rng(SEED)
+    N, mask = syn.sphere_normals(size)
+    L = syn.random_lights(N_LIGHTS, rng)
     I = syn.render(N, L, linear=False, lambertian=False, ambient=True)
 
 
@@ -248,7 +251,7 @@ def run_ablation_synthetic(args, rows):
     # runs consensus 4 times, once per entry of ABLATIONS (all three rules, then each rule alone).
     res = []
     for name, p in ABLATIONS.items():
-        n, t = timed(consensus_ps, I, L, valid, params=p, workers=args.workers)
+        n, t = timed(consensus_ps, I, L, valid, params=p)
         e = utils.angular_error_deg(n, N)
         m, md = stats(e)
         rows.append(dict(experiment="ablation", scene="synthetic {N,N,Y}", method=name, n_lights=len(L),
@@ -274,40 +277,37 @@ def diligent_dir():
 
 
 # runs the diligent experiments
-def run_diligent(args, rows, ablation_obj="catPNG"):
+def run_diligent(rows, quick):
     root = diligent_dir()
     if root is None:
         print("[diligent] data/DiLiGenT/pmsData not found, skipping (see data/README-data.txt)")
         return
-    for nl in [int(x) for x in str(args.diligent_lights).split(",")]:
-        run_diligent_once(args, rows, root, nl, ablation_obj if nl == 96 or args.exp == "ablation" else None)
+
+    # with --quick: only the 96-light round, every 8th pixel, and only the first 2 objects plus cat
+    if quick:
+        lights, downsample = [96], 8
+        objects = DILIGENT_OBJECTS[:2] + [ABLATION_OBJECT]
+    else:
+        lights, downsample = DILIGENT_LIGHTS, 1
+        objects = DILIGENT_OBJECTS
+
+    for nl in lights:
+        run_diligent_once(rows, root, nl, objects, downsample)
 
 
 
 
 
 #one round over the diligent objects
-def run_diligent_once(args, rows, root, nl, ablation_obj):
+def run_diligent_once(rows, root, nl, objects, downsample):
 
     #for the 50-light round, it picks 50 of the 96 photos at random, without repeats, using the seed. So it's always the same 50.
 
-    rng = np.random.default_rng(args.seed)
+    rng = np.random.default_rng(SEED)
     light_ids = None
     if nl < 96:
         light_ids = np.sort(rng.choice(96, nl, replace=False))
 
-
-    # which objects to use: all 10 or just the ones listed with --objects
-
-    objects = args.objects.split(",") if args.objects else DILIGENT_OBJECTS
-
-    # with --exp ablation, only cat
-    if args.exp == "ablation":
-        objects = [ablation_obj]
-
-    # with --quick, only the first 2 objects plus cat
-    if args.quick:
-        objects = objects[:2] + ([ablation_obj] if ablation_obj and ablation_obj not in objects[:2] else [])
 
     # for each object, if its folder is missing, it skips it with a message.
     for obj in objects:
@@ -317,7 +317,7 @@ def run_diligent_once(args, rows, root, nl, ablation_obj):
 
 
         # loads the object, that gives I (brightness of each object pixel in each photo), L (light directions), N (true normals) and mask (where the object is).
-        d = utils.load_diligent(path, downsample=args.downsample, light_ids=light_ids)
+        d = utils.load_diligent(path, downsample=downsample, light_ids=light_ids)
         I, L, N, mask = d["I"], d["L"], d["N_gt"], d["mask"]
 
 
@@ -326,7 +326,7 @@ def run_diligent_once(args, rows, root, nl, ablation_obj):
 
 
         # runs consensus and standard PS with the stopwatch and measures their errors, the same as on the spheres
-        n_ours, t_ours = timed(consensus_ps, I, L, valid, workers=args.workers)
+        n_ours, t_ours = timed(consensus_ps, I, L, valid)
         n_std, t_std = timed(standard_ps, I, L, valid)
         e_ours, e_std = utils.angular_error_deg(n_ours, N), utils.angular_error_deg(n_std, N)
 
@@ -341,10 +341,10 @@ def run_diligent_once(args, rows, root, nl, ablation_obj):
 
 
 
-        # in the 96-light round of a normal run, it also runs the shiny version and adds it to both lists.
-        if args.exp in ("all", "diligent") and len(L) == 96:
+        # in the 96-light round, it also runs the shiny version and adds it to both lists.
+        if len(L) == 96:
             # Specular-lobe variant (Sec. 2.1) on the same input, all 96 lights only.
-            n_spec, t_spec = timed(consensus_ps, I, L, valid, params=SPECULAR_PARAMS, workers=args.workers)
+            n_spec, t_spec = timed(consensus_ps, I, L, valid, params=SPECULAR_PARAMS)
             e_spec = utils.angular_error_deg(n_spec, N)
             methods.append(("consensus (specular)", e_spec, t_spec))
             maps.insert(1, ("consensus (specular)", n_spec, e_spec))
@@ -363,13 +363,14 @@ def run_diligent_once(args, rows, root, nl, ablation_obj):
               + "  ".join(f"{m} {stats(e)[0]:.2f}/{stats(e)[1]:.2f}" for m, e, _ in methods) + f"  ({t_ours:.0f}s)")
         save_maps(os.path.join(utils.FIG_DIR, f"diligent_{tag}.png"), f"DiLiGenT {name}, {len(L)} lights", mask, N, maps)
 
-        if args.exp in ("all", "ablation") and obj == ablation_obj:
+        # in the 96-light round, cat also gets the rule test: all three rules, then each rule alone
+        if len(L) == 96 and obj == ABLATION_OBJECT:
             res = []
             for an, p in ABLATIONS.items():
                 if an == "all three":
                     n, t = n_ours, t_ours
                 else:
-                    n, t = timed(consensus_ps, I, L, valid, params=p, workers=args.workers)
+                    n, t = timed(consensus_ps, I, L, valid, params=p)
                 e = utils.angular_error_deg(n, N)
                 m, md = stats(e)
                 rows.append(dict(experiment="ablation", scene=f"diligent {name}", method=an, n_lights=len(L),
@@ -385,41 +386,20 @@ def run_diligent_once(args, rows, root, nl, ablation_obj):
 
 
 def main():
+    # the only option: --quick (small sizes, about 1 minute, to check that everything works)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--exp", default="all", choices=["all", "synthetic", "specular", "diligent", "ablation"])
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--workers", type=int, default=0, help="processes (0 = all CPU cores)")
-    ap.add_argument("--nlights", type=int, default=50, help="lights in the simulation (paper: ~50)")
-    ap.add_argument("--sphere-size", type=int, default=128)
-    ap.add_argument("--diligent-lights", default="96,50",
-                    help="comma list: run DiLiGenT with all 96 lights and with a random subset of 50 (paper used ~50)")
-    ap.add_argument("--downsample", type=int, default=1, help="DiLiGenT image downsampling factor")
-    ap.add_argument("--objects", default="", help="comma list of DiLiGenT objects, e.g. ballPNG,catPNG")
     ap.add_argument("--quick", action="store_true", help="small sizes for a fast smoke test")
-    ap.add_argument("--out-dir", default=None,
-                    help="where metrics.csv and figures/ go (default: results/full, or results/quick with --quick; "
-                         "the submitted reference results in results/ are only replaced with --out-dir results)")
+    quick = ap.parse_args().quick
 
-    
-    args = ap.parse_args()
+    # smaller spheres with --quick
+    size = 48 if quick else 128
 
-
-    if args.quick:
-        args.sphere_size, args.downsample, args.diligent_lights = 48, 8, "96"
-
-
-    args.workers = args.workers or os.cpu_count()
-    out_dir = args.out_dir or os.path.join(utils.RESULTS_DIR, "quick" if args.quick else "full")
-
-
-    # if you asked for a real-photo experiment but the data is missing, it stops with an error and writes nothing.
-    if args.exp in ("diligent", "ablation") and diligent_dir() is None:
-        sys.exit(f"ERROR: --exp {args.exp} needs DiLiGenT in data/DiLiGenT/pmsData/ "
-                 "(see data/README-data.txt). Nothing was run or written.")
+    # output folder: results/full, or results/quick with --quick (the submitted results/ files are never touched)
+    out_dir = os.path.join(utils.RESULTS_DIR, "quick" if quick else "full")
 
 
     # sets the random seeds.
-    utils.set_seed(args.seed)
+    utils.set_seed(SEED)
 
     # creates output folder and its figures/ subfolder
     utils.set_output_dir(out_dir)
@@ -430,17 +410,10 @@ def main():
     rows = []
     t0 = time.time()
 
-    if args.exp in ("all", "synthetic"):
-        run_synthetic(args, rows)
-
-    if args.exp in ("all", "specular"):
-        run_specular(args, rows)
-
-    if args.exp in ("all", "ablation"):
-        run_ablation_synthetic(args, rows)
-
-    if args.exp in ("all", "diligent", "ablation"):
-        run_diligent(args, rows)
+    run_synthetic(rows, size)
+    run_specular(rows, size)
+    run_ablation_synthetic(rows, size)
+    run_diligent(rows, quick)
 
 
 
@@ -455,7 +428,7 @@ def main():
     print(f"wrote {out_csv} ({len(rows)} rows) and {utils.FIG_DIR}  (total {time.time() - t0:.0f}s)")
 
     # warns if DiLiGenT was missing, so only the synthetic experiments ran.
-    if args.exp == "all" and diligent_dir() is None:
+    if diligent_dir() is None:
         print("WARNING: DiLiGenT was not found, so only the synthetic experiments ran. "
               "See data/README-data.txt to add the real data.")
 
