@@ -1,226 +1,126 @@
-Algorithm 1: Consensus Photometric Stereo
-
-
-Inputs:
-
-- o(p,f): Intensity (brightness) of pixel p under light f.
-- l_f: Unit direction of light f.
-- F: Number of lighting conditions.
-
-
-
-Parameters:
-
-Parameter | Value | Meaning
-k | 5 | Parameter used in the penalty function
-t | 50 | Controls the shape of the penalty function
-NM | 8 | Maximum number of darker observations compared per observation
-λ1 | 8 | Weight of the monotonicity constraint
-λ2 | 1 | Weight of the visibility constraint
-λ3 | 300 | Weight of the isotropy constraint
-τ_sim | 0.01 | Relative threshold for deciding whether intensities are similar (our choice, not given in the paper)
-iso_size | 3 | Number of observations in each isotropy group (our choice, the paper only says "more than two")
-
-
-
-Output:
-
-- n_p: Estimated unit surface normal for every pixel p.
-
-
-
-Symbols used below: a·b is the dot product of two vectors, |x| is the length of a vector,
-|S| is the number of items in a set, x² is x squared, and x_i means "x number i".
-
-
-
-
-Step-by-step pseudocode
-
-1. Process every pixel p independently. These calculations can be performed in parallel.
-2. Remove unreliable observations.
-   - Find the darkest intensity o_min and brightest intensity o_max of pixel p.
-   - Remove observations that are saturated or too close to the darkest intensity.
-   - Keep only observations satisfying:
-     o(p,f) > o_min + 0.02·(o_max - o_min)
-     (the factor 0.02 is our choice, the paper only says that low intensities are excluded as shadows)
-   - Call the remaining set of valid observations V.
-3. Sort the valid observations from the lowest intensity to the highest intensity:
-   o_1 ≤ o_2 ≤ ... ≤ o_m
-   Keep the corresponding light directions l_i in the same order.
-4. Calculate the similarity threshold:
-   τ = τ_sim · o_m
-   This threshold determines whether two observations have similar brightness or are clearly different.
-5. Build the monotonicity constraints D.
-   - For every observation o_i, find up to NM of the closest observations that are clearly darker.
-   - An observation o_j is considered clearly darker if:
-     o_j < o_i - τ
-   - For every selected pair, calculate the difference between their light directions:
-     d_ij = l_i - l_j
-   - Add these difference vectors to D.
-   - These constraints encourage the estimated normal n to point more towards the light that produced the brighter observation:
-     n·(l_i - l_j) > 0
-6. Build the visibility constraints Vis.
-   - Collect all valid light directions:
-     Vis = {l_1, l_2, ..., l_m}
-   - These constraints encourage the surface normal n to point towards the lights illuminating the surface:
-     n·l_i > 0
-7. Build the isotropy constraints C.
-   - Consider groups of iso_size consecutive observations in the sorted intensity list.
-   - For each group S, check whether the difference between its highest and lowest intensity is smaller than τ:
-     o_(a+iso_size-1) - o_a < τ
-   - If this condition is satisfied, calculate the average light direction of that group:
-     l_avg(S) = (1/|S|) · (sum of l_i over all i in S)
-   - For every light direction in that group, calculate its difference from the average:
-     c_j = l_j - l_avg(S)
-   - Add these difference vectors to C.
-   - These constraints encourage the surface normal to make approximately the same angle with the light directions that produced similar intensities:
-     n·c_j = 0
-8. Construct the energy function E(n). Combine the monotonicity, visibility and isotropy constraints into one function:
-   E(n) =   λ1/|D|   · (sum over d in D   of s(n·d))
-          + λ2/|Vis| · (sum over v in Vis of s(n·v))
-          + λ3/|C|   · (sum over c in C   of (n·c)²)
-          + (1 - |n|²)²
-   Where the penalty function is:
-   s(x) = (1 - k·x) / (1 + exp(t·x))
-   The function combines all constraints and penalizes solutions that do not satisfy them.
-   The final term encourages the normal to have a length of 1.
-9. Choose an initial normal n_0.
-   - Find the brightest valid observation.
-   - Use its corresponding light direction as the initial normal:
-     n_0 = l_brightest
-10. Optimize the surface normal.
-    - Use the Levenberg-Marquardt optimization method.
-    - Start from n_0.
-    - Adjust n to find the direction that minimizes the energy function E(n).
-11. Normalize the resulting normal:
-    n_p = n / |n|
-    This ensures that the estimated normal has a length of exactly 1.
-12. Store n_p as the estimated surface normal of pixel p.
-
-Repeat the process for all pixels.
-
-Return the estimated normal map.
-
-
-
-
-
-
-
-
-
-
-
-Algorithm 1b: Specular-lobe variant
-
-This version is used for surfaces that mainly have specular (mirror-like) reflections.
-
-The main difference is that we use half vectors h_f instead of light directions l_f for monotonicity and isotropy.
-
-1. Define the viewing direction:
-   v=(0,0,1)
-2. Calculate a half vector h_f for every light direction l_f:
-   h_f = (l_f + v) / |l_f + v|
-   The half vector is the normalized direction halfway between the light direction and the viewing direction.
-3. Run Algorithm 1 (Consensus Photometric Stereo), with the following changes:
-   - Monotonicity: Use half vectors instead of light directions.
-     d_ij = h_i - h_j
-   - Visibility: Continue using the original light directions l_i.
-     n·l_i > 0
-   - Isotropy: Use half vectors instead of light directions when calculating the average and difference vectors.
-     h_avg(S) = (1/|S|) · (sum of h_i over all i in S)
-     c_j = h_j - h_avg(S)
-   - Change the isotropy weight:
-     λ3 = 30
-   - Choose the half vector corresponding to the brightest valid observation as the initial normal:
-     n_0 = h_brightest
-4. Keep all other steps of Algorithm 1 unchanged.
-5. Return the estimated unit surface normal n_p for every pixel.
-
-
-
-
-
-
-
-
-
-
-Algorithm 2: Standard Lambertian Photometric Stereo (Baseline)
-
-This is the standard photometric stereo method. Unlike Consensus Photometric Stereo, it assumes that the surface reflects light diffusely (Lambertian reflection).
-
-1. Process every pixel p.
-2. Use the same valid observation set V as in Algorithm 1.
-3. Find the vector g that best explains the measured intensities under the different light directions. The Lambertian lighting model is:
-   o(p,f) = l_f·g
-   Find g by minimizing the squared difference between the measured intensities and the predicted intensities:
-   g = the g that makes (sum over f in V of (o(p,f) - l_f·g)²) as small as possible
-   This is a standard least-squares problem.
-4. Normalize g to obtain the surface normal:
-   n_p = g / |g|
-5. Store n_p as the estimated surface normal of pixel p.
-
-Repeat for every pixel and return the normal map.
-
-
-
-
-
-
-
-
-
-
-
-Evaluation: Measuring the accuracy (angular error)
-
-1. Compare the estimated surface normal n_est with the ground-truth surface normal n_gt.
-2. Calculate the angle between the two vectors:
-   θ = arccos(n_est · n_gt)
-   Express the result in degrees.
-3. Calculate the mean angular error across all object pixels.
-4. Calculate the median angular error across all object pixels.
-
-A smaller angular error indicates a more accurate surface normal estimation.
-
-
-
-
-
-
-
-
-
-
-
-
-Notation reference: Connecting the pseudocode to our Python code
-
-This is particularly useful when moving between the pseudocode and our implementation.
-
-Mathematical notation | Python variable | Meaning
-o(p,f) | I[p, f] | Intensity of pixel p under light f
-l_f | L[f] | Original light direction
-h_f | H[f] | Half vector
-V | valid / v | Valid observations (or their Boolean mask)
-m | len(o_s) | Number of valid observations
-τ | tau | Similarity threshold
-D | D | Monotonicity difference vectors
-Vis | V in solve_pixel | Visibility light directions
-C | C | Isotropy difference vectors
-S | Hs / window indices | Group of similar-intensity observations
-l_avg(S) | H_s[a:a+q].mean(axis=0) | Mean vector of a group (diffuse case)
-n | n | Current estimated normal
-n_0 | n0 | Initial normal
-E(n) | fun(n) (residual representation) | Objective being minimized
-s(x) | s_func() | Penalty function
-λ1 | lam1 | Monotonicity weight
-λ2 | lam2 | Visibility weight
-λ3 | lam3 | Isotropy weight
-k | k | Penalty function parameter
-t | t | Penalty function parameter
-NM | NM | Number of darker observations selected
-iso_size | iso_size | Number of observations per isotropy group
-
+Consensus Photometric Stereo (Higo, Matsushita, Ikeuchi, CVPR 2010)
+Pseudocode of the core algorithm, as implemented in code/consensus_ps.py
+
+Notation
+  o[p, f]    brightness of pixel p in photo f
+  l_f        unit direction of light f (3 numbers)
+  n          surface normal of one pixel (unit vector, 3 numbers)
+  a · b      dot product of two vectors
+  |x|        length of a vector x;  |S| = number of items in a set S
+  x ← y      store the value y in x
+
+Parameters
+  k = 5, t = 50            shape of the penalty s(x)                                (paper)
+  NM = 8                   darker observations compared with each observation      (paper)
+  λ1 = 8, λ2 = 1, λ3 = 300 weights of monotonicity, visibility and isotropy        (paper)
+  τ_sim = 0.01             "similar brightness" threshold, relative to the brightest value (our choice)
+  iso_size = 3             observations in each isotropy group                      (our choice)
+  shadow = 0.02            shadow threshold, relative to each pixel's own range     (our choice)
+
+----------------------------------------------------------------------------------------------------
+Algorithm 1  Consensus photometric stereo (main loop)
+----------------------------------------------------------------------------------------------------
+ 1: procedure CONSENSUS_PS(o, L)
+ 2:     for each pixel p do                             # pixels are independent, so they run in parallel
+ 3:         V ← VALID_OBSERVATIONS(o[p, :])             # Algorithm 2: drop shadows and burnt-out values
+ 4:         if |V| < 3 then
+ 5:             n_p ← l_f of the brightest valid photo  # too little data: keep the first guess
+ 6:         else
+ 7:             n_p ← SOLVE_PIXEL(o[p, V], L[V])        # Algorithm 4
+ 8:     return all normals n_p
+----------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------
+Algorithm 2  Keep only the reliable observations of one pixel
+----------------------------------------------------------------------------------------------------
+ 1: procedure VALID_OBSERVATIONS(o)
+ 2:     o_min ← smallest value of o
+ 3:     o_max ← largest value of o
+ 4:     V ← empty set
+ 5:     for each photo f do
+ 6:         if o_f > o_min + shadow · (o_max − o_min)  # brighter than the shadow level
+               and o_f is not saturated then           # not burnt out (DiLiGenT: raw value ≥ 99.5% of 65535)
+ 7:             add f to V
+ 8:     return V
+----------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------
+Algorithm 3  Build the three kinds of constraints for one pixel
+----------------------------------------------------------------------------------------------------
+ 1: procedure BUILD_CONSTRAINTS(o, L)
+ 2:     sort o from dark to bright: o_1 ≤ ... ≤ o_m  # each light l_i moves with its value o_i
+ 3:     τ ← τ_sim · o_m                              # values closer than τ count as "equal"
+ 4:     D ← empty, Vis ← empty, C ← empty
+ 5:     for i = 1 to m do                            # monotonicity: brighter means n faces l_i more
+ 6:         for each of the NM nearest j with o_j < o_i − τ do
+ 7:             add (l_i − l_j) to D                 # want n · (l_i − l_j) > 0
+ 8:     for i = 1 to m do                            # visibility: a lit pixel faces its light
+ 9:         add l_i to Vis                           # want n · l_i > 0
+10:     for a = 1 to m − iso_size + 1 do             # isotropy: equal brightness means equal angle
+11:         S ← {a, a+1, ..., a + iso_size − 1}      # a window of neighbours in the sorted list
+12:         if o_(a+iso_size−1) − o_a < τ then       # all values in the window are "equal"
+13:             l_avg ← average of l_i over all i in S
+14:             for each i in S do
+15:                 add (l_i − l_avg) to C           # want n · (l_i − l_avg) = 0
+16:     return D, Vis, C
+----------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------
+Algorithm 4  Find the best normal for one pixel
+----------------------------------------------------------------------------------------------------
+ 1: procedure SOLVE_PIXEL(o, L)
+ 2:     D, Vis, C ← BUILD_CONSTRAINTS(o, L)               # Algorithm 3
+ 3:     s(x) ← (1 − k·x) / (1 + exp(t·x))                 # penalty: about 0 if x > 0, grows when x < 0
+ 4:     E(n) ← λ1/|D|   · (sum over d in D   of s(n · d))  # monotonicity
+ 5:          + λ2/|Vis| · (sum over v in Vis of s(n · v))  # visibility
+ 6:          + λ3/|C|   · (sum over c in C   of (n · c)²)  # isotropy
+ 7:          + (1 − |n|²)²                                # keeps n at length 1
+ 8:     n ← l_f of the brightest observation              # first guess
+ 9:     n ← LEVENBERG_MARQUARDT(E, start = n)             # change n step by step until E(n) is smallest
+10:     return n / |n|                                    # rescale to length exactly 1
+----------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------
+Algorithm 5  Specular-lobe variant for shiny surfaces (paper Sec. 2.1)
+----------------------------------------------------------------------------------------------------
+ 1: procedure CONSENSUS_PS_SPECULAR(o, L)
+ 2:     v ← (0, 0, 1)                                     # direction from the surface towards the camera
+ 3:     for each light f do
+ 4:         h_f ← (l_f + v) / |l_f + v|                   # half vector between light and camera
+ 5:     run CONSENSUS_PS(o, L) with these changes:
+ 6:         monotonicity and isotropy use h_i instead of l_i  # a highlight is brightest when n = h
+ 7:         visibility still uses l_i                     # the light must still reach the surface
+ 8:         first guess n ← h_f of the brightest observation
+ 9:         λ3 ← 30                                       # paper's weight for shiny surfaces
+10:     return all normals n_p
+----------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------
+Algorithm 6  Standard photometric stereo (baseline, Woodham 1980)
+----------------------------------------------------------------------------------------------------
+ 1: procedure STANDARD_PS(o, L)
+ 2:     for each pixel p do
+ 3:         V ← VALID_OBSERVATIONS(o[p, :])   # same input as consensus PS
+ 4:         g ← LEAST_SQUARES(L[V], o[p, V])  # g makes sum over f in V of (o[p,f] − l_f · g)² smallest
+ 5:         n_p ← g / |g|                     # g = albedo · normal, so its direction is the normal
+ 6:     return all normals n_p
+----------------------------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------
+Algorithm 7  Angular error (evaluation)
+----------------------------------------------------------------------------------------------------
+ 1: procedure ANGULAR_ERROR(n_est, n_gt)
+ 2:     for each pixel p do
+ 3:         θ_p ← arccos(n_est,p · n_gt,p), in degrees  # angle between estimate and ground truth
+ 4:     return mean(θ) and median(θ)                    # smaller is better
+----------------------------------------------------------------------------------------------------
+
+Where each procedure is in the code
+  CONSENSUS_PS            consensus_ps() and _worker() in code/consensus_ps.py
+  VALID_OBSERVATIONS      valid_observations() in code/consensus_ps.py
+  BUILD_CONSTRAINTS       build_constraints() in code/consensus_ps.py
+  SOLVE_PIXEL             solve_pixel() in code/consensus_ps.py (s(x) is s_func(); the solver is
+                          scipy least_squares with method="lm")
+  CONSENSUS_PS_SPECULAR   consensus_ps(..., params=SPECULAR_PARAMS); h_f from half_vectors()
+  STANDARD_PS             standard_ps() in code/standard_ps.py
+  ANGULAR_ERROR           angular_error_deg() in code/utils.py
