@@ -1,10 +1,13 @@
 Algorithm 1: Consensus Photometric Stereo
 
+
 Inputs:
 
 - o(p,f): Intensity (brightness) of pixel p under light f.
 - l_f: Unit direction of light f.
 - F: Number of lighting conditions.
+
+
 
 Parameters:
 
@@ -18,12 +21,19 @@ NM | 8 | Maximum number of darker observations compared per observation
 τ_sim | 0.01 | Relative threshold for deciding whether intensities are similar (our choice, not given in the paper)
 iso_size | 3 | Number of observations in each isotropy group (our choice, the paper only says "more than two")
 
+
+
 Output:
 
 - n_p: Estimated unit surface normal for every pixel p.
 
+
+
 Symbols used below: a·b is the dot product of two vectors, |x| is the length of a vector,
 |S| is the number of items in a set, x² is x squared, and x_i means "x number i".
+
+
+
 
 Step-by-step pseudocode
 
@@ -92,6 +102,16 @@ Repeat the process for all pixels.
 
 Return the estimated normal map.
 
+
+
+
+
+
+
+
+
+
+
 Algorithm 1b: Specular-lobe variant
 
 This version is used for surfaces that mainly have specular (mirror-like) reflections.
@@ -118,6 +138,15 @@ The main difference is that we use half vectors h_f instead of light directions 
 4. Keep all other steps of Algorithm 1 unchanged.
 5. Return the estimated unit surface normal n_p for every pixel.
 
+
+
+
+
+
+
+
+
+
 Algorithm 2: Standard Lambertian Photometric Stereo (Baseline)
 
 This is the standard photometric stereo method. Unlike Consensus Photometric Stereo, it assumes that the surface reflects light diffusely (Lambertian reflection).
@@ -135,6 +164,16 @@ This is the standard photometric stereo method. Unlike Consensus Photometric Ste
 
 Repeat for every pixel and return the normal map.
 
+
+
+
+
+
+
+
+
+
+
 Evaluation: Measuring the accuracy (angular error)
 
 1. Compare the estimated surface normal n_est with the ground-truth surface normal n_gt.
@@ -145,6 +184,17 @@ Evaluation: Measuring the accuracy (angular error)
 4. Calculate the median angular error across all object pixels.
 
 A smaller angular error indicates a more accurate surface normal estimation.
+
+
+
+
+
+
+
+
+
+
+
 
 Notation reference: Connecting the pseudocode to our Python code
 
@@ -174,16 +224,3 @@ t | t | Penalty function parameter
 NM | NM | Number of darker observations selected
 iso_size | iso_size | Number of observations per isotropy group
 
-Three important details to keep consistent with our actual code
-
-There are a few small differences between the mathematical pseudocode and the Python implementation worth noting:
-
-1. Visibility: In our code, build_constraints() returns L_s as the visibility vectors, even when half vectors are used for specular surfaces. This correctly matches the specular pseudocode.
-
-2. Isotropy: In the specular case, our code calculates the mean using H_s, not L_s. This also matches the pseudocode.
-
-3. Optimization: Our Python implementation uses least_squares() with residuals and a Jacobian, rather than directly minimizing the written energy function. These are two ways of expressing the optimization, but the residuals must be constructed so that their squared sum corresponds to the intended energy.
-
-One mathematical detail to be careful about: Our code uses np.maximum(s, 0) inside soft_rows(). Therefore, the actual penalty used by the optimizer is max(s(x), 0), whereas the pseudocode writes s(x) directly. Also, the pseudocode's energy uses the full penalty function, so these two formulations are not automatically identical.
-
-This distinction is worth preserving because this file documents the algorithm as we implemented it, not only the paper's original formulation.
