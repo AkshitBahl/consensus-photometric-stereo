@@ -22,16 +22,12 @@ You need **Python 3.10 or newer** and internet for the first run (it downloads 4
 
 Check it in a terminal (Windows: Command Prompt or PowerShell): `python --version` (Windows) or `python3 --version` (macOS/Linux).
 
-### Step 2. Unzip the project
-Unzip the archive anywhere. Open a terminal **inside** the `consensus-photometric-stereo` folder (the one that contains `run.sh`, `run.bat` and `run.py`).
-
-### Step 3. Add the DiLiGenT dataset (real photos, about 1 GB)
+### Step 2. Add the DiLiGenT dataset (real photos, about 1 GB)
 1. Download `DiLiGenT.zip` from <https://sites.google.com/site/photometricstereodata/single>. It has to be downloaded by hand; there is no direct link.
 2. Put the zip, without unzipping it, into the `data/` folder, so you have `data/DiLiGenT.zip`. The run unpacks it by itself the first time.
    - Already unpacked it? Then make sure the folders look like `data/DiLiGenT/pmsData/ballPNG/`, `.../catPNG/`, and so on (10 object folders).
-3. You can skip this step. The computer-made sphere experiments still run; the real-photo part is skipped with a warning.
 
-### Step 4. Run it with one command
+### Step 3. Run it with one command
 
 | System | Full run (~12 min) | Quick check (~1 min) |
 |---|---|---|
@@ -127,4 +123,4 @@ Angular error in degrees (mean / median). A fresh run should reproduce these to 
 
 ## Hardware and runtime
 
-Cloud VM with an Intel Xeon @ 2.30 GHz (4 vCPU), 15 GB RAM and no GPU; Python 3.13. The full `run.sh` takes about 12 to 15 minutes. One DiLiGenT object at full resolution with 96 lights takes 8–30 s. For comparison, the paper reports 592 s for a 480×490 image on one core.
+Intel Core i7 processor, 16 GB DDR5 RAM and NVIDIA RTX 4070 Laptop GPU; Python 3.14. The full complete run takes about 8 to 10 minutes. One DiLiGenT object at full resolution with 96 lights takes 8–30 s. For comparison, the paper reports 592 s for a 480×490 image on one core.
