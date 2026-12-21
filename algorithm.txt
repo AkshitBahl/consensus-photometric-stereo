@@ -15,8 +15,8 @@ NM | 8 | Maximum number of darker observations compared per observation
 \lambda_1 | 8 | Weight of the monotonicity constraint
 \lambda_2 | 1 | Weight of the visibility constraint
 \lambda_3 | 300 | Weight of the isotropy constraint
-\tau_{\text{sim}} | 0.01 | Relative threshold for deciding whether intensities are similar
-iso\_size | 3 | Number of observations in each isotropy group
+\tau_{\text{sim}} | 0.01 | Relative threshold for deciding whether intensities are similar (our choice, not given in the paper)
+iso\_size | 3 | Number of observations in each isotropy group (our choice, the paper only says "more than two")
 
 Output:
 
@@ -24,14 +24,13 @@ Output:
 
 Step-by-step pseudocode
 
-Algorithm 1: Consensus Photometric Stereo
-
 1. Process every pixel p independently. These calculations can be performed in parallel.
 2. Remove unreliable observations.
    - Find the darkest intensity o_{\min} and brightest intensity o_{\max} of pixel p.
    - Remove observations that are saturated or too close to the darkest intensity.
    - Keep only observations satisfying:
      o_{p,f} > o_{\min} + 0.02(o_{\max}-o_{\min})
+     (the factor 0.02 is our choice, the paper only says that low intensities are excluded as shadows)
    - Call the remaining set of valid observations V.
 3. Sort the valid observations from the lowest intensity to the highest intensity:
    o_1 \leq o_2 \leq \cdots \leq o_m
@@ -64,7 +63,7 @@ Algorithm 1: Consensus Photometric Stereo
    - Add these difference vectors to C.
    - These constraints encourage the surface normal to make approximately the same angle with the light directions that produced similar intensities:
      n\cdot c_j=0
-8. Construct the energy function E(n).Combine the monotonicity, visibility and isotropy constraints into one function:
+8. Construct the energy function E(n). Combine the monotonicity, visibility and isotropy constraints into one function:
    \begin{aligned}
    E(n)={}&
    \frac{\lambda_1}{|D|}
@@ -102,8 +101,6 @@ This version is used for surfaces that mainly have specular (mirror-like) reflec
 
 The main difference is that we use half vectors h_f instead of light directions l_f for monotonicity and isotropy.
 
-Algorithm 1b: Specular-lobe variant
-
 1. Define the viewing direction:
    v=(0,0,1)
 2. Calculate a half vector h_f for every light direction l_f:
@@ -128,11 +125,9 @@ Algorithm 2: Standard Lambertian Photometric Stereo (Baseline)
 
 This is the standard photometric stereo method. Unlike Consensus Photometric Stereo, it assumes that the surface reflects light diffusely (Lambertian reflection).
 
-Algorithm 2: Standard Lambertian Photometric Stereo
-
 1. Process every pixel p.
 2. Use the same valid observation set V as in Algorithm 1.
-3. Find the vector g that best explains the measured intensities under the different light directions.The Lambertian lighting model is:
+3. Find the vector g that best explains the measured intensities under the different light directions. The Lambertian lighting model is:
    o_{p,f}=l_f\cdot g
    Find g by minimizing the squared difference between the measured intensities and the predicted intensities:
    g=\arg\min_g\sum_{f\in V}
@@ -144,9 +139,7 @@ Algorithm 2: Standard Lambertian Photometric Stereo
 
 Repeat for every pixel and return the normal map.
 
-Evaluation: Measuring the accuracy
-
-Evaluation: Angular Error
+Evaluation: Measuring the accuracy (angular error)
 
 1. Compare the estimated surface normal n_{\text{est}} with the ground-truth surface normal n_{\text{gt}}.
 2. Calculate the angle between the two vectors:
@@ -158,9 +151,9 @@ Evaluation: Angular Error
 
 A smaller angular error indicates a more accurate surface normal estimation.
 
-6. Notation reference: Connecting the pseudocode to your Python code
+Notation reference: Connecting the pseudocode to our Python code
 
-This is particularly useful when moving between the pseudocode and your implementation.
+This is particularly useful when moving between the pseudocode and our implementation.
 
 Mathematical notation | Python variable | Meaning
 o_{p,f} | I[p, f] | Intensity of pixel p under light f
@@ -186,16 +179,16 @@ t | t | Penalty function parameter
 NM | NM | Number of darker observations selected
 iso\_size | iso_size | Number of observations per isotropy group
 
-7. Three important details to keep consistent with your actual code
+Three important details to keep consistent with our actual code
 
 There are a few small differences between the mathematical pseudocode and the Python implementation worth noting:
 
-1. Visibility: In your code, build_constraints() returns L_s as the visibility vectors, even when half vectors are used for specular surfaces. This correctly matches the specular pseudocode.
+1. Visibility: In our code, build_constraints() returns L_s as the visibility vectors, even when half vectors are used for specular surfaces. This correctly matches the specular pseudocode.
 
-2. Isotropy: In the specular case, your code calculates the mean using H_s, not L_s. This also matches the pseudocode.
+2. Isotropy: In the specular case, our code calculates the mean using H_s, not L_s. This also matches the pseudocode.
 
-3. Optimization: Your Python implementation uses least_squares() with residuals and a Jacobian, rather than directly minimizing the written energy function. These are two ways of expressing the optimization, but the residuals must be constructed so that their squared sum corresponds to the intended energy.
+3. Optimization: Our Python implementation uses least_squares() with residuals and a Jacobian, rather than directly minimizing the written energy function. These are two ways of expressing the optimization, but the residuals must be constructed so that their squared sum corresponds to the intended energy.
 
-One mathematical detail to be careful about: Your code uses np.maximum(s, 0) inside soft_rows(). Therefore, the actual penalty used by the optimizer is \max(s(x),0), whereas the pseudocode writes s(x) directly. Also, the pseudocode's energy uses the full penalty function, so these two formulations are not automatically identical.
+One mathematical detail to be careful about: Our code uses np.maximum(s, 0) inside soft_rows(). Therefore, the actual penalty used by the optimizer is \max(s(x),0), whereas the pseudocode writes s(x) directly. Also, the pseudocode's energy uses the full penalty function, so these two formulations are not automatically identical.
 
-This distinction is worth preserving if you are documenting the algorithm as an implementation rather than describing the paper's original formulation.
+This distinction is worth preserving because this file documents the algorithm as we implemented it, not only the paper's original formulation.
