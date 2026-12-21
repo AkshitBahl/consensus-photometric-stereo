@@ -2,7 +2,7 @@ Algorithm 1: Consensus Photometric Stereo
 
 Inputs:
 
-- o_{p,f}: Intensity (brightness) of pixel p under light f.
+- o(p,f): Intensity (brightness) of pixel p under light f.
 - l_f: Unit direction of light f.
 - F: Number of lighting conditions.
 
@@ -12,82 +12,79 @@ Parameter | Value | Meaning
 k | 5 | Parameter used in the penalty function
 t | 50 | Controls the shape of the penalty function
 NM | 8 | Maximum number of darker observations compared per observation
-\lambda_1 | 8 | Weight of the monotonicity constraint
-\lambda_2 | 1 | Weight of the visibility constraint
-\lambda_3 | 300 | Weight of the isotropy constraint
-\tau_{\text{sim}} | 0.01 | Relative threshold for deciding whether intensities are similar (our choice, not given in the paper)
-iso\_size | 3 | Number of observations in each isotropy group (our choice, the paper only says "more than two")
+λ1 | 8 | Weight of the monotonicity constraint
+λ2 | 1 | Weight of the visibility constraint
+λ3 | 300 | Weight of the isotropy constraint
+τ_sim | 0.01 | Relative threshold for deciding whether intensities are similar (our choice, not given in the paper)
+iso_size | 3 | Number of observations in each isotropy group (our choice, the paper only says "more than two")
 
 Output:
 
 - n_p: Estimated unit surface normal for every pixel p.
 
+Symbols used below: a·b is the dot product of two vectors, |x| is the length of a vector,
+|S| is the number of items in a set, x² is x squared, and x_i means "x number i".
+
 Step-by-step pseudocode
 
 1. Process every pixel p independently. These calculations can be performed in parallel.
 2. Remove unreliable observations.
-   - Find the darkest intensity o_{\min} and brightest intensity o_{\max} of pixel p.
+   - Find the darkest intensity o_min and brightest intensity o_max of pixel p.
    - Remove observations that are saturated or too close to the darkest intensity.
    - Keep only observations satisfying:
-     o_{p,f} > o_{\min} + 0.02(o_{\max}-o_{\min})
+     o(p,f) > o_min + 0.02·(o_max - o_min)
      (the factor 0.02 is our choice, the paper only says that low intensities are excluded as shadows)
    - Call the remaining set of valid observations V.
 3. Sort the valid observations from the lowest intensity to the highest intensity:
-   o_1 \leq o_2 \leq \cdots \leq o_m
+   o_1 ≤ o_2 ≤ ... ≤ o_m
    Keep the corresponding light directions l_i in the same order.
 4. Calculate the similarity threshold:
-   \tau = \tau_{\text{sim}} \cdot o_m
+   τ = τ_sim · o_m
    This threshold determines whether two observations have similar brightness or are clearly different.
 5. Build the monotonicity constraints D.
    - For every observation o_i, find up to NM of the closest observations that are clearly darker.
    - An observation o_j is considered clearly darker if:
-     o_j < o_i-\tau
+     o_j < o_i - τ
    - For every selected pair, calculate the difference between their light directions:
-     d_{ij}=l_i-l_j
+     d_ij = l_i - l_j
    - Add these difference vectors to D.
    - These constraints encourage the estimated normal n to point more towards the light that produced the brighter observation:
-     n\cdot(l_i-l_j)>0
+     n·(l_i - l_j) > 0
 6. Build the visibility constraints Vis.
    - Collect all valid light directions:
-     Vis=\{l_1,l_2,\ldots,l_m\}
+     Vis = {l_1, l_2, ..., l_m}
    - These constraints encourage the surface normal n to point towards the lights illuminating the surface:
-     n\cdot l_i>0
+     n·l_i > 0
 7. Build the isotropy constraints C.
-   - Consider groups of iso\_size consecutive observations in the sorted intensity list.
-   - For each group S, check whether the difference between its highest and lowest intensity is smaller than \tau:
-     o_{a+iso\_size-1}-o_a<\tau
+   - Consider groups of iso_size consecutive observations in the sorted intensity list.
+   - For each group S, check whether the difference between its highest and lowest intensity is smaller than τ:
+     o_(a+iso_size-1) - o_a < τ
    - If this condition is satisfied, calculate the average light direction of that group:
-     \bar l_S=\frac{1}{|S|}\sum_{i\in S}l_i
+     l_avg(S) = (1/|S|) · (sum of l_i over all i in S)
    - For every light direction in that group, calculate its difference from the average:
-     c_j=l_j-\bar l_S
+     c_j = l_j - l_avg(S)
    - Add these difference vectors to C.
    - These constraints encourage the surface normal to make approximately the same angle with the light directions that produced similar intensities:
-     n\cdot c_j=0
+     n·c_j = 0
 8. Construct the energy function E(n). Combine the monotonicity, visibility and isotropy constraints into one function:
-   \begin{aligned}
-   E(n)={}&
-   \frac{\lambda_1}{|D|}
-   \sum_{d\in D}s(n\cdot d)\\
-   &+\frac{\lambda_2}{|Vis|}
-   \sum_{v\in Vis}s(n\cdot v)\\
-   &+\frac{\lambda_3}{|C|}
-   \sum_{c\in C}(n\cdot c)^2\\
-   &+(1-|n|^2)^2
-   \end{aligned}
+   E(n) =   λ1/|D|   · (sum over d in D   of s(n·d))
+          + λ2/|Vis| · (sum over v in Vis of s(n·v))
+          + λ3/|C|   · (sum over c in C   of (n·c)²)
+          + (1 - |n|²)²
    Where the penalty function is:
-   s(x)=\frac{1-kx}{1+\exp(tx)}
+   s(x) = (1 - k·x) / (1 + exp(t·x))
    The function combines all constraints and penalizes solutions that do not satisfy them.
    The final term encourages the normal to have a length of 1.
 9. Choose an initial normal n_0.
    - Find the brightest valid observation.
    - Use its corresponding light direction as the initial normal:
-     n_0=l_{\text{brightest}}
+     n_0 = l_brightest
 10. Optimize the surface normal.
     - Use the Levenberg-Marquardt optimization method.
     - Start from n_0.
     - Adjust n to find the direction that minimizes the energy function E(n).
 11. Normalize the resulting normal:
-    n_p=\frac{n}{|n|}
+    n_p = n / |n|
     This ensures that the estimated normal has a length of exactly 1.
 12. Store n_p as the estimated surface normal of pixel p.
 
@@ -104,20 +101,20 @@ The main difference is that we use half vectors h_f instead of light directions 
 1. Define the viewing direction:
    v=(0,0,1)
 2. Calculate a half vector h_f for every light direction l_f:
-   h_f=\frac{l_f+v}{|l_f+v|}
+   h_f = (l_f + v) / |l_f + v|
    The half vector is the normalized direction halfway between the light direction and the viewing direction.
 3. Run Algorithm 1 (Consensus Photometric Stereo), with the following changes:
    - Monotonicity: Use half vectors instead of light directions.
-     d_{ij}=h_i-h_j
+     d_ij = h_i - h_j
    - Visibility: Continue using the original light directions l_i.
-     n\cdot l_i>0
+     n·l_i > 0
    - Isotropy: Use half vectors instead of light directions when calculating the average and difference vectors.
-     \bar h_S=\frac{1}{|S|}\sum_{i\in S}h_i
-     c_j=h_j-\bar h_S
+     h_avg(S) = (1/|S|) · (sum of h_i over all i in S)
+     c_j = h_j - h_avg(S)
    - Change the isotropy weight:
-     \lambda_3=30
+     λ3 = 30
    - Choose the half vector corresponding to the brightest valid observation as the initial normal:
-     n_0=h_{\text{brightest}}
+     n_0 = h_brightest
 4. Keep all other steps of Algorithm 1 unchanged.
 5. Return the estimated unit surface normal n_p for every pixel.
 
@@ -128,23 +125,21 @@ This is the standard photometric stereo method. Unlike Consensus Photometric Ste
 1. Process every pixel p.
 2. Use the same valid observation set V as in Algorithm 1.
 3. Find the vector g that best explains the measured intensities under the different light directions. The Lambertian lighting model is:
-   o_{p,f}=l_f\cdot g
+   o(p,f) = l_f·g
    Find g by minimizing the squared difference between the measured intensities and the predicted intensities:
-   g=\arg\min_g\sum_{f\in V}
-   (o_{p,f}-l_f\cdot g)^2
+   g = the g that makes (sum over f in V of (o(p,f) - l_f·g)²) as small as possible
    This is a standard least-squares problem.
 4. Normalize g to obtain the surface normal:
-   n_p=\frac{g}{|g|}
+   n_p = g / |g|
 5. Store n_p as the estimated surface normal of pixel p.
 
 Repeat for every pixel and return the normal map.
 
 Evaluation: Measuring the accuracy (angular error)
 
-1. Compare the estimated surface normal n_{\text{est}} with the ground-truth surface normal n_{\text{gt}}.
+1. Compare the estimated surface normal n_est with the ground-truth surface normal n_gt.
 2. Calculate the angle between the two vectors:
-   \theta=
-   \arccos(n_{\text{est}}\cdot n_{\text{gt}})
+   θ = arccos(n_est · n_gt)
    Express the result in degrees.
 3. Calculate the mean angular error across all object pixels.
 4. Calculate the median angular error across all object pixels.
@@ -156,28 +151,28 @@ Notation reference: Connecting the pseudocode to our Python code
 This is particularly useful when moving between the pseudocode and our implementation.
 
 Mathematical notation | Python variable | Meaning
-o_{p,f} | I[p, f] | Intensity of pixel p under light f
+o(p,f) | I[p, f] | Intensity of pixel p under light f
 l_f | L[f] | Original light direction
 h_f | H[f] | Half vector
 V | valid / v | Valid observations (or their Boolean mask)
 m | len(o_s) | Number of valid observations
-\tau | tau | Similarity threshold
+τ | tau | Similarity threshold
 D | D | Monotonicity difference vectors
 Vis | V in solve_pixel | Visibility light directions
 C | C | Isotropy difference vectors
 S | Hs / window indices | Group of similar-intensity observations
-\bar l_S | H_s[a:a+q].mean(axis=0) | Mean vector of a group (diffuse case)
+l_avg(S) | H_s[a:a+q].mean(axis=0) | Mean vector of a group (diffuse case)
 n | n | Current estimated normal
 n_0 | n0 | Initial normal
 E(n) | fun(n) (residual representation) | Objective being minimized
 s(x) | s_func() | Penalty function
-\lambda_1 | lam1 | Monotonicity weight
-\lambda_2 | lam2 | Visibility weight
-\lambda_3 | lam3 | Isotropy weight
+λ1 | lam1 | Monotonicity weight
+λ2 | lam2 | Visibility weight
+λ3 | lam3 | Isotropy weight
 k | k | Penalty function parameter
 t | t | Penalty function parameter
 NM | NM | Number of darker observations selected
-iso\_size | iso_size | Number of observations per isotropy group
+iso_size | iso_size | Number of observations per isotropy group
 
 Three important details to keep consistent with our actual code
 
@@ -189,6 +184,6 @@ There are a few small differences between the mathematical pseudocode and the Py
 
 3. Optimization: Our Python implementation uses least_squares() with residuals and a Jacobian, rather than directly minimizing the written energy function. These are two ways of expressing the optimization, but the residuals must be constructed so that their squared sum corresponds to the intended energy.
 
-One mathematical detail to be careful about: Our code uses np.maximum(s, 0) inside soft_rows(). Therefore, the actual penalty used by the optimizer is \max(s(x),0), whereas the pseudocode writes s(x) directly. Also, the pseudocode's energy uses the full penalty function, so these two formulations are not automatically identical.
+One mathematical detail to be careful about: Our code uses np.maximum(s, 0) inside soft_rows(). Therefore, the actual penalty used by the optimizer is max(s(x), 0), whereas the pseudocode writes s(x) directly. Also, the pseudocode's energy uses the full penalty function, so these two formulations are not automatically identical.
 
 This distinction is worth preserving because this file documents the algorithm as we implemented it, not only the paper's original formulation.
