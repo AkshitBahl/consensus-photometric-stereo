@@ -1,9 +1,9 @@
-
+#adding imports
 import numpy as np
 
-GAMMA = 1.3     # non-linear camera response
-K_NL = 1.5      # non-Lambertian diffuse curve
-AMBIENT = 0.1   # constant ambient term
+GAMMA = 1.3 # non-linear camera response
+K_NL = 1.5 # non-Lambertian diffuse curve
+AMBIENT = 0.1 # constant ambient term
 
 
 def sphere_normals(size=128):
@@ -11,14 +11,16 @@ def sphere_normals(size=128):
     x = (xs + 0.5) / size * 2 - 1
     y = 1 - (ys + 0.5) / size * 2
     r2 = x ** 2 + y ** 2
-    mask = r2 < 0.98                     # skip the very rim
+    mask = r2 < 0.98 # skip the very rim
     z = np.sqrt(np.clip(1 - r2, 0, None))
     N = np.stack([x, y, z], axis=-1)[mask]
     return N, mask
 
 
 def random_lights(n, rng, max_polar_deg=60.0):
-    """Random directions on the camera-facing cap of the sphere."""
+    """
+    Random directions on the camera-facing cap of the sphere.
+    """
     cmin = np.cos(np.radians(max_polar_deg))
     z = rng.uniform(cmin, 1.0, n)
     phi = rng.uniform(0, 2 * np.pi, n)
@@ -27,8 +29,8 @@ def random_lights(n, rng, max_polar_deg=60.0):
 
 
 def render(N, L, linear=True, lambertian=True, ambient=False, rho=0.8, noise=0.0, rng=None):
-    c = N @ L.T                                  # (P, F) cosines
-    c = np.clip(c, 0, None)                      # attached shadow
+    c = N @ L.T # (P, F) cosines
+    c = np.clip(c, 0, None) # attached shadow
     if lambertian:
         r = rho * c
     else:
@@ -41,20 +43,22 @@ def render(N, L, linear=True, lambertian=True, ambient=False, rho=0.8, noise=0.0
     return o
 
 
-M_SPEC = 0.3    # Beckmann roughness of the specular lobe
-F0_SPEC = 0.9   # Fresnel reflectance at normal incidence (metal-like)
+M_SPEC = 0.3 # Beckmann roughness of the specular lobe
+F0_SPEC = 0.9 # Fresnel reflectance at normal incidence (metal-like)
 VIEW = np.array([0.0, 0.0, 1.0])
 
 
 def render_specular(N, L, linear=True, ambient=False, m=M_SPEC, f0=F0_SPEC, view=VIEW):
-    """Specular-only (metal-like) sphere: Cook-Torrance lobe, no diffuse reflection."""
+    """
+    Specular-only (metal-like) sphere: Cook-Torrance lobe, no diffuse reflection.
+    """
     H = L + view[None]
     H = H / np.linalg.norm(H, axis=1, keepdims=True)
-    nl = N @ L.T                                   # (P, F)
+    nl = N @ L.T # (P, F)
     nh = np.clip(N @ H.T, 1e-6, 1.0)
     nv = np.clip(N @ view, 1e-6, None)[:, None]
     vh = np.clip(H @ view, 1e-6, None)[None, :]
-    lh = vh                                        # l.h = v.h for the half vector
+    lh = vh # l.h = v.h for the half vector
     tan2 = (1 - nh ** 2) / nh ** 2
     D = np.exp(-tan2 / m ** 2) / (np.pi * m ** 2 * nh ** 4)
     F = f0 + (1 - f0) * (1 - lh) ** 5
@@ -65,10 +69,10 @@ def render_specular(N, L, linear=True, ambient=False, m=M_SPEC, f0=F0_SPEC, view
     return x if linear else x ** (1 / GAMMA)
 
 
-SPEC_SETTINGS = [("Y", "N"), ("N", "N"), ("Y", "Y"), ("N", "Y")]   # {linear response, ambient}
+SPEC_SETTINGS = [("Y", "N"), ("N", "N"), ("Y", "Y"), ("N", "Y")]  # {linear response, ambient}
 
 
-SETTINGS = [  # {linear response, Lambertian, ambient}, same order as the paper's table
+SETTINGS = [ # {linear response, Lambertian, ambient}, same order as the paper's table
     ("Y", "Y", "N"), ("Y", "N", "N"), ("N", "Y", "N"), ("N", "N", "N"),
     ("Y", "Y", "Y"), ("Y", "N", "Y"), ("N", "Y", "Y"), ("N", "N", "Y"),
 ]

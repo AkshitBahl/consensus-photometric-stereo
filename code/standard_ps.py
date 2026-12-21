@@ -1,7 +1,6 @@
 
 import numpy as np
 
-
 def standard_ps(I, L, valid):
     """I: (P,F) intensities, L: (F,3) lights, valid: (P,F) bool. Returns (P,3) unit normals."""
     normals = np.zeros((len(I), 3))
