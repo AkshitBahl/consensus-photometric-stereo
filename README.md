@@ -4,7 +4,7 @@ Reproduction of
 
 > T. Higo, Y. Matsushita, K. Ikeuchi. **Consensus Photometric Stereo.** IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 2010, pp. 1157–1164. (`paper.pdf`)
 
-Project members: Akshit Bahl, Sheharyar Asif Abbasi, Fahad Ali (Computer Vision course project).
+Project members: Akshit Bahl, Sheharyar Asif Abbasi, Syed Fahad Ali (Computer Vision course project).
 
 The method estimates a surface normal per pixel from ~50 photos taken under different known light directions. It does not assume a Lambertian (perfectly matte) surface. It only uses three properties of the reflectance: **monotonicity** (brighter means facing the light more), **visibility** (a lit point faces its light) and **isotropy** (equal brightness means equal angle to those lights). These become a per-pixel energy that is minimised with Levenberg–Marquardt. The pseudocode is in `algorithm.txt`.
 
