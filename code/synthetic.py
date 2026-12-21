@@ -1,16 +1,4 @@
-"""Synthetic sphere scenes for the simulation experiment (paper Sec. 4.1, Fig. 6).
 
-Image model (paper eq. 1):  o_i = f( E * r(n . l_i) + a )
-  linear response   : f(x) = x            non-linear : f(x) = x^(1/GAMMA)   (gamma curve)
-  Lambertian        : r(c) = rho * c      non-Lambertian: r(c) = rho * (1 - exp(-K c)) / (1 - exp(-K))
-  ambient           : a = 0               with ambient : a = AMBIENT
-The paper does not publish its exact curves, so these are our choices
-(monotonic, same shape as its Fig. 6 plots).
-
-Specular-only spheres (paper Sec. 2.1 / Fig. 12) use a Cook-Torrance lobe
-(Beckmann distribution D, Schlick Fresnel F, Torrance-Sparrow masking G) and
-no diffuse part, like a metal:  r = D F G / (4 n.v)  for n.l > 0.
-"""
 import numpy as np
 
 GAMMA = 1.3     # non-linear camera response

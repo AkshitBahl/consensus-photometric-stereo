@@ -1,22 +1,3 @@
-"""Consensus Photometric Stereo (Higo, Matsushita, Ikeuchi, CVPR 2010).
-
-For every pixel we build three kinds of constraints from the ORDER of its
-intensities under the different lights, turn them into an energy, and minimise
-it with Levenberg-Marquardt:
-
-  E(n) = l1*E1 (monotonicity) + l2*E2 (visibility) + l3*E3 (isotropy) + (1-|n|^2)^2
-
-  E1 = 1/N1 sum_{(i,j): o_i > o_j} s(n.(l_i - l_j))     (eq. 10)
-  E2 = 1/N2 sum_i                  s(n.l_i)             (eq. 11)
-  E3 = 1/sum|S| sum_S sum_{j in S} (n.l_j - mean_S n.l)^2  (eq. 12)
-  s(x) = (1 - k x) / (1 + exp(t x))                     (Fig. 5)
-
-Specular lobes (Sec. 2.1): for surfaces with only specular reflection the
-brightness grows with n.h, where h = (l + v)/|l + v| is the half vector between
-the light l and the view direction v. Monotonicity and isotropy then use h in
-place of l; visibility still uses n.l > 0. The paper changes only lam3 to 30.
-Use params=SPECULAR_PARAMS for this variant.
-"""
 
 
 # adding all the imports 

@@ -1,13 +1,3 @@
-"""Run all experiments of the reproduction.
-
-  python3 code/main.py            # everything (synthetic + specular + ablation + DiLiGenT)
-  python3 code/main.py --quick    # small/fast version for a smoke test (about 1 minute)
-
-Outputs go to results/full/ (or results/quick/ with --quick), each with
-metrics.csv and figures/. The submitted reference results in results/metrics.csv
-and results/figures/ are never overwritten. If DiLiGenT is missing, only the
-synthetic experiments run and a warning is printed.
-"""
 
 # adding imports
 

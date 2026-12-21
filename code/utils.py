@@ -1,7 +1,4 @@
-"""Shared helpers: project paths, data loading, metrics and image saving.
 
-All paths are relative to the project root, so the code runs from any folder.
-"""
 import os
 import random
 

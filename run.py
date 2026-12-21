@@ -1,20 +1,5 @@
 #!/usr/bin/env python3
-"""Reproduce every result with one command, on Windows, macOS or Linux.
 
-    python run.py            (Windows: run.bat, or py run.py)
-    python run.py --quick    small sizes, ~1 minute smoke test
-
-Steps:
-  1. create a private Python environment in .venv/ (once) and install requirements.txt into it,
-  2. unzip data/DiLiGenT.zip into data/DiLiGenT/ if the zip is there and not yet unpacked,
-  3. run code/main.py with the same options you gave this script.
-
-Options for this script only:  --no-venv  install into and use the current Python instead.
-Every other option is passed to code/main.py (see README.md).
-Outputs go to results/full/ (or results/quick/); results/metrics.csv and
-results/figures/ hold the submitted reference results and are not overwritten.
-Only the Python standard library is used here, so it runs before anything is installed.
-"""
 import os
 import subprocess
 import sys

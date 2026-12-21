@@ -1,9 +1,4 @@
-"""Standard (Lambertian) photometric stereo, Woodham 1980. Used as the baseline.
 
-Model: o_i = rho * (n . l_i). For each pixel solve least squares over the
-observations marked valid (shadowed/saturated ones excluded, same input as the
-consensus method, as in the paper).
-"""
 import numpy as np
 
 
